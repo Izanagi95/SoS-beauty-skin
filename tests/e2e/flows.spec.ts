@@ -179,7 +179,7 @@ test("utente normale non accede all'admin", async ({ page }) => {
 test("SEO: sitemap, robots e manifest", async ({ request }) => {
   expect((await request.get("/sitemap.xml")).ok()).toBe(true);
   expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap:");
-  expect((await (await request.get("/manifest.webmanifest")).json()).name).toBe("Recensioni Reali");
+  expect((await (await request.get("/manifest.webmanifest")).json()).name).toBe("SoS Beauty Skin");
 });
 
 test("uscita verso negozio: solo negozi in whitelist", async ({ page, request }) => {

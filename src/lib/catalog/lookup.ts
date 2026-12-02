@@ -17,7 +17,7 @@ export async function lookupEan(ean: string): Promise<EanLookup> {
   try {
     const url = `https://world.openbeautyfacts.org/api/v2/product/${ean}?fields=${OBF_FIELDS.join(",")}`;
     const res = await fetch(url, {
-      headers: { "user-agent": "RecensioniReali/0.1" },
+      headers: { "user-agent": "SoSBeautySkin/0.1" },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return { status: "non_trovato" };

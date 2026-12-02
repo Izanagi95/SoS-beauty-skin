@@ -3,7 +3,7 @@ import { MIN_REVIEWS_FOR_SUMMARY } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Come verifichiamo le recensioni",
-  description: "Moderazione, scontrini, filtro anti-spam e riassunti IA: come funziona Recensioni Reali.",
+  description: "Moderazione, scontrini, filtro anti-spam e riassunti IA: come funziona SoS Beauty Skin.",
 };
 
 export default function HowItWorks() {

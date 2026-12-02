@@ -18,7 +18,7 @@ const arg = (name: string) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const UA = "RecensioniReali/0.1 (import catalogo)";
+const UA = "SoSBeautySkin/0.1 (import catalogo)";
 
 async function* fromApi(pages: number): AsyncGenerator<ObfProduct> {
   for (let page = 1; page <= pages; page++) {

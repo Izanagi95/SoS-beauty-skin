@@ -1,13 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafaf9;
+  /* Crema caldo + rosa antico; verde salvia solo per "verificato" */
+  --background: #fbf8f6;
   --surface: #ffffff;
-  --foreground: #1c1917;
-  --muted: #78716c;
-  --border: #e7e5e4;
-  --accent: #047857;
-  --accent-soft: #ecfdf5;
+  --foreground: #241c1e;
+  --muted: #7a6e6b;
+  --border: #ece4e0;
+  --accent: #b4475f;
+  --accent-soft: #fbecef;
+  --ok: #3d7556;
+  --ok-soft: #ebf4ee;
   --warn: #a16207;
   --warn-soft: #fefce8;
 }
@@ -20,6 +23,8 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --font-sans: var(--font-geist-sans);
@@ -28,13 +33,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0c0a09;
-    --surface: #1c1917;
-    --foreground: #f5f5f4;
-    --muted: #a8a29e;
-    --border: #292524;
-    --accent: #34d399;
-    --accent-soft: #052e1f;
+    --background: #141011;
+    --surface: #1f191b;
+    --foreground: #f6f1f0;
+    --muted: #a89c99;
+    --border: #2f2729;
+    --accent: #ee9fb0;
+    --accent-soft: #3a1d25;
+    --ok: #8ccaa5;
+    --ok-soft: #15281d;
     --warn: #facc15;
     --warn-soft: #2a2306;
   }

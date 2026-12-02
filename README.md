@@ -1,4 +1,4 @@
-# Recensioni Reali
+# SoS Beauty Skin
 
 Web app (PWA) per recensioni skincare verificate: ricerca tollerante agli errori, scansione del codice a barre, recensioni con scontrino, moderazione, riassunti IA basati solo su recensioni reali.
 

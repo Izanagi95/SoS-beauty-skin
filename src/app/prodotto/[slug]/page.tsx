@@ -138,7 +138,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             <Link href={`/prodotto/${product.slug}/recensisci`} className="btn-primary">
               Scrivi una recensione
             </Link>
-            <ShareButton title={nome} text={summary?.pro[0] ? `Pro: ${summary.pro[0].testo}` : "Recensioni reali"} />
+            <ShareButton title={nome} text={summary?.pro[0] ? `Pro: ${summary.pro[0].testo}` : "Recensioni reali su SoS Beauty Skin"} />
           </div>
         </div>
       </section>
@@ -239,7 +239,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                 <Stars value={r.voto} size="text-sm" />
                 <span className="font-medium">{r.user.nome ?? "Utente"}</span>
                 {r.verificata && (
-                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                  <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">
                     ✓ Acquisto verificato
                   </span>
                 )}

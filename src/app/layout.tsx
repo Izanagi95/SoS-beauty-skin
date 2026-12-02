@@ -10,17 +10,17 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
-  title: { default: "Recensioni Reali – skincare senza recensioni false", template: "%s · Recensioni Reali" },
+  title: { default: "SoS Beauty Skin – skincare senza recensioni false", template: "%s · SoS Beauty Skin" },
   description:
     "Cerca o scansiona un prodotto skincare: recensioni con acquisto verificato, pro e contro e difetti emersi dopo mesi di utilizzo.",
-  applicationName: "Recensioni Reali",
-  openGraph: { type: "website", locale: "it_IT", siteName: "Recensioni Reali" },
+  applicationName: "SoS Beauty Skin",
+  openGraph: { type: "website", locale: "it_IT", siteName: "SoS Beauty Skin" },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c0a09" },
+    { media: "(prefers-color-scheme: light)", color: "#fbf8f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#141011" },
   ],
 };
 
