@@ -14,6 +14,11 @@ const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
  */
 export async function POST(req: Request) {
   const ip = clientIp(req.headers);
+  // Rifiuta subito i corpi troppo grandi, prima di leggerli in memoria
+  const length = Number(req.headers.get("content-length") ?? "0");
+  if (!length || length > MAX_IMAGE_BYTES + 64 * 1024) {
+    return Response.json({ error: "Richiesta troppo grande o vuota" }, { status: 413 });
+  }
   const type = req.headers.get("content-type") ?? "";
   let text = "";
 

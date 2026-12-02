@@ -31,7 +31,8 @@ export function ProductImage({
       width={size}
       height={size}
       priority={priority}
-      unoptimized={src.startsWith("/api/")}
+      // Le foto OBF sono già piccole (400 px): servirle direttamente evita costi di ottimizzazione
+      unoptimized
       className={`shrink-0 rounded-xl bg-white object-contain ${className}`}
       style={{ width: size, height: size }}
     />

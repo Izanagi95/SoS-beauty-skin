@@ -51,7 +51,8 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
   const where: Prisma.Sql[] = [Prisma.sql`p.stato = 'approvata'`];
   if (q) {
     where.push(
-      Prisma.sql`(p.search_text LIKE ${"%" + q + "%"} OR word_similarity(${q}, p.search_text) > 0.4)`,
+      // <% equivale a word_similarity(q, testo) >= soglia (0.4, impostata sotto) ma usa l'indice GIN
+      Prisma.sql`(p.search_text LIKE ${"%" + q + "%"} OR ${q} <% p.search_text)`,
     );
   }
   if (p.pelle) where.push(Prisma.sql`${p.pelle} = ANY(p.tags)`);
@@ -73,7 +74,7 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
     prezzo: Prisma.sql`o.prezzo_min ASC NULLS LAST`,
   };
 
-  const rows = await prisma.$queryRaw<
+  const query = prisma.$queryRaw<
     (Omit<SearchHit, "votoMedio" | "prezzoMin" | "nRecensioni" | "nVerificate" | "nDifetti" | "score"> & {
       voto_medio: Prisma.Decimal | null;
       prezzo_min: Prisma.Decimal | null;
@@ -101,6 +102,10 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
     ORDER BY ${orderBy[sort]}, p.id
     LIMIT ${limit} OFFSET ${offset}
   `;
+  // SET LOCAL vale solo dentro questa transazione: non tocca altre connessioni del pooler
+  const rows = q
+    ? (await prisma.$transaction([prisma.$executeRaw`SET LOCAL pg_trgm.word_similarity_threshold = 0.4`, query]))[1]
+    : await query;
 
   return rows.map((r) => ({
     id: r.id,
