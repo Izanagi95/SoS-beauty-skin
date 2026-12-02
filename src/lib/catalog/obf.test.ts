@@ -28,6 +28,12 @@ describe("mapObfProduct", () => {
     expect(mapObfProduct({ code: "12345670", product_name: "*crema * viso*" })?.nome).toBe("Crema viso");
   });
 
+  it("toglie le emoji dal nome", () => {
+    expect(mapObfProduct({ code: "12345670", product_name: "❤️Belif Moisturizing Bomb" })?.nome).toBe(
+      "Belif Moisturizing Bomb",
+    );
+  });
+
   it("scarta prodotti non skincare", () => {
     expect(
       mapObfProduct({ code: "12345678", product_name: "Shampoo ristrutturante", categories_tags: ["en:shampoos"] }),

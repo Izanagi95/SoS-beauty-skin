@@ -88,7 +88,7 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
         onKeyDown={onKeyDown}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder="Cerca un prodotto o un brand (es. crema cerave)"
+        placeholder="Prodotto o brand"
         className="input !py-3 pr-24"
         role="combobox"
         aria-expanded={visible}
@@ -125,7 +125,7 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
                   alt=""
                   width={40}
                   height={40}
-                  unoptimized={s.immagineUrl.startsWith("/api/")}
+                  unoptimized
                   className="h-10 w-10 rounded-lg bg-white object-contain"
                 />
               ) : (

@@ -14,12 +14,13 @@ export function SiteHeader() {
           {/* Il logo contiene già "SoS": accanto solo il resto del nome */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.svg" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
-          <span className="text-accent">Beauty Skin</span>
+          <span className="font-display text-xl italic text-accent">Beauty Skin</span>
         </Link>
-        <Link href="/cerca" className="rounded-lg px-2 py-1.5 text-sm hover:bg-surface">
+        {/* Su telefono Cerca e Scansiona sono nella barra in basso */}
+        <Link href="/cerca" className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
           Cerca
         </Link>
-        <Link href="/scansiona" className="rounded-lg px-2 py-1.5 text-sm hover:bg-surface">
+        <Link href="/scansiona" className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
           Scansiona
         </Link>
         <AccountLinks />

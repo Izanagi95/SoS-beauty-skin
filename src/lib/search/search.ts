@@ -68,7 +68,8 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
 
   const orderBy: Record<Sort, Prisma.Sql> = {
     rilevanza: Prisma.sql`score DESC, r.n DESC NULLS LAST`,
-    voto: Prisma.sql`r.media DESC NULLS LAST, r.n DESC NULLS LAST, p.nome`,
+    // A parità di voto (o senza recensioni) prima i prodotti con foto
+    voto: Prisma.sql`r.media DESC NULLS LAST, r.n DESC NULLS LAST, (p.immagine_url IS NULL), p.nome`,
     difetti: Prisma.sql`(s.n_difetti IS NULL), s.n_difetti ASC, r.media DESC NULLS LAST`,
     qualita_prezzo: Prisma.sql`(r.media IS NULL OR o.prezzo_min IS NULL), (r.media / NULLIF(o.prezzo_min, 0)) DESC`,
     prezzo: Prisma.sql`o.prezzo_min ASC NULLS LAST`,

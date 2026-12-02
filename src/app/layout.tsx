@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { BottomNav } from "@/components/BottomNav";
 import Script from "next/script";
 import { SiteHeader } from "@/components/SiteHeader";
 import { env } from "@/lib/env";
@@ -7,6 +8,8 @@ import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Serif per i titoli, in linea con il corsivo del logo
+const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
@@ -28,11 +31,11 @@ const plausibleDomain = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="it" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="it" className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <SiteHeader />
         <div className="flex flex-1 flex-col">{children}</div>
-        <footer className="border-t border-border px-4 py-8 text-center text-xs text-muted">
+        <footer className="border-t border-border px-4 pt-8 pb-28 text-center text-xs text-muted sm:pb-8">
           <p>
             Comparatore indipendente. Alcuni link ai negozi sono di affiliazione: se acquisti riceviamo una
             piccola commissione, senza costi per te. Non influisce mai sui voti.
@@ -48,6 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </a>
           </p>
         </footer>
+        <BottomNav />
         {plausibleDomain && (
           <Script defer data-domain={plausibleDomain} src="https://plausible.io/js/script.tagged-events.js" />
         )}

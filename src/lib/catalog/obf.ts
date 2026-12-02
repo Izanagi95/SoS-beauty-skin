@@ -95,6 +95,8 @@ export function mapObfProduct(p: ObfProduct): MappedProduct | null {
   const ean = (p.code ?? "").trim();
   const nome = (p.product_name_it || p.product_name || "")
     .replace(/[*_]+/g, " ")
+    // Emoji e simboli decorativi presenti in alcuni nomi OBF
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^\p{Ll}/u, (c) => c.toUpperCase());

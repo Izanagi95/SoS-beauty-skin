@@ -8,7 +8,12 @@ export function ProductCard({ p }: { p: SearchHit }) {
     <Link href={`/prodotto/${p.slug}`} className="card flex gap-3 p-3 transition-shadow hover:shadow-md">
       <ProductImage src={p.immagineUrl} alt={p.nome} size={80} />
       <div className="min-w-0 flex-1">
-        {p.brand && <p className="text-xs font-medium uppercase tracking-wide text-muted">{p.brand}</p>}
+        {p.brand && (
+          // Alcune marche OBF arrivano come slug ("barbara-gould")
+          <p className="line-clamp-1 text-xs font-medium uppercase tracking-wide text-muted">
+            {p.brand.replace(/-/g, " ")}
+          </p>
+        )}
         <h3 className="line-clamp-2 font-medium leading-snug">{p.nome}</h3>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
           {p.votoMedio != null ? (
