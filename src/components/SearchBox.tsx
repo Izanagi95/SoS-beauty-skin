@@ -1,0 +1,146 @@
+"use client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+import { track } from "@/lib/analytics";
+
+interface Suggestion {
+  slug: string;
+  nome: string;
+  brand: string | null;
+  immagineUrl: string | null;
+  votoMedio: number | null;
+}
+
+const MIN = 3;
+
+export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultValue?: string; autoFocus?: boolean }) {
+  const router = useRouter();
+  const listId = useId();
+  const [q, setQ] = useState(defaultValue);
+  const [items, setItems] = useState<Suggestion[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const query = q.trim();
+    if (query.length < MIN) {
+      abortRef.current?.abort();
+      return;
+    }
+    const t = setTimeout(async () => {
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal });
+        const data = (await res.json()) as { results: Suggestion[] };
+        setItems(data.results);
+        setActive(-1);
+        setOpen(true);
+      } catch {
+        /* richiesta annullata */
+      }
+    }, 150);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const visible = open && q.trim().length >= MIN;
+
+  function go(slug: string) {
+    setOpen(false);
+    router.push(`/prodotto/${slug}`);
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (active >= 0 && items[active]) return go(items[active].slug);
+    if (!q.trim()) return;
+    track("Ricerca", { q: q.trim() });
+    setOpen(false);
+    router.push(`/cerca?q=${encodeURIComponent(q.trim())}`);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!visible || !items.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => (a + 1) % items.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => (a <= 0 ? items.length - 1 : a - 1));
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} role="search" className="relative w-full">
+      <input
+        type="search"
+        name="q"
+        value={q}
+        autoFocus={autoFocus}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={onKeyDown}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder="Cerca un prodotto o un brand (es. crema cerave)"
+        className="input !py-3 pr-24"
+        role="combobox"
+        aria-expanded={visible}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+        autoComplete="off"
+      />
+      <button type="submit" className="btn-primary absolute right-1.5 top-1/2 -translate-y-1/2 !py-2">
+        Cerca
+      </button>
+      {visible && (
+        <ul
+          id={listId}
+          role="listbox"
+          className="card absolute inset-x-0 top-full z-20 mt-2 max-h-[70vh] overflow-auto p-1 shadow-lg"
+        >
+          {items.length === 0 && <li className="px-3 py-3 text-sm text-muted">Nessun prodotto trovato</li>}
+          {items.map((s, i) => (
+            <li
+              key={s.slug}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                go(s.slug);
+              }}
+              className={`flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 ${i === active ? "bg-accent-soft" : "hover:bg-background"}`}
+            >
+              {s.immagineUrl ? (
+                <Image
+                  src={s.immagineUrl}
+                  alt=""
+                  width={40}
+                  height={40}
+                  unoptimized={s.immagineUrl.startsWith("/api/")}
+                  className="h-10 w-10 rounded-lg bg-white object-contain"
+                />
+              ) : (
+                <span className="h-10 w-10 rounded-lg bg-border/60" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{s.nome}</span>
+                <span className="block truncate text-xs text-muted">
+                  {s.brand ?? "—"}
+                  {s.votoMedio != null && ` · ★ ${s.votoMedio.toFixed(1)}`}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  );
+}

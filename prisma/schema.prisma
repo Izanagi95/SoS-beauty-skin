@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductSource {
+  obf
+  utente
+}
+
+enum ModerationStatus {
+  in_attesa
+  approvata
+  rifiutata
+}
+
+enum UserRole {
+  utente
+  admin
+}
+
+model Brand {
+  id            String    @id @default(uuid()) @db.Uuid
+  nome          String
+  slug          String    @unique
+  sitoUfficiale String?   @map("sito_ufficiale")
+  products      Product[]
+
+  @@map("brands")
+}
+
+model Product {
+  id               String           @id @default(uuid()) @db.Uuid
+  ean              String?          @unique
+  nome             String
+  slug             String           @unique
+  brandId          String?          @map("brand_id") @db.Uuid
+  brand            Brand?           @relation(fields: [brandId], references: [id])
+  categoria        String?
+  ingredienti      String?
+  immagineUrl      String?          @map("immagine_url")
+  /// Foto del retro (ingredienti) per i prodotti aggiunti dagli utenti
+  immagineRetroUrl String?          @map("immagine_retro_url")
+  /// Tipi di pelle: pelle-grassa, pelle-secca, pelle-mista, pelle-sensibile, pelle-acneica
+  tags             String[]         @default([])
+  /// null = ingredienti sconosciuti
+  senzaProfumo     Boolean?         @map("senza_profumo")
+  /// brand + nome normalizzati (vedi src/lib/search/normalize.ts), indicizzato con pg_trgm
+  searchText       String           @default("") @map("search_text")
+  creatoDa         String?          @map("creato_da") @db.Uuid
+  fonte            ProductSource    @default(obf)
+  stato            ModerationStatus @default(approvata)
+  creatoIl         DateTime         @default(now()) @map("creato_il")
+
+  offers  Offer[]
+  reviews Review[]
+  summary Summary?
+  clicks  Click[]
+
+  @@index([brandId])
+  @@map("products")
+}
+
+model Offer {
+  id           String   @id @default(uuid()) @db.Uuid
+  productId    String   @map("product_id") @db.Uuid
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  negozio      String
+  url          String
+  prezzo       Decimal? @db.Decimal(10, 2)
+  aggiornatoIl DateTime @default(now()) @updatedAt @map("aggiornato_il")
+
+  @@index([productId])
+  @@map("offers")
+}
+
+model Profile {
+  // Coincide con auth.users.id di Supabase
+  userId  String   @id @map("user_id") @db.Uuid
+  nome    String?
+  email   String?
+  punti   Int      @default(0)
+  badge   String[] @default([])
+  ruolo   UserRole @default(utente)
+  reviews Review[]
+
+  @@map("profiles")
+}
+
+model Review {
+  id           String           @id @default(uuid()) @db.Uuid
+  productId    String           @map("product_id") @db.Uuid
+  product      Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId       String           @map("user_id") @db.Uuid
+  user         Profile          @relation(fields: [userId], references: [userId])
+  voto         Int              @db.SmallInt
+  testo        String
+  pro          String?
+  contro       String?
+  mesiUtilizzo Int?             @map("mesi_utilizzo")
+  verificata   Boolean          @default(false)
+  stato        ModerationStatus @default(in_attesa)
+  spamScore    Float            @default(0) @map("spam_score")
+  creatoIl     DateTime         @default(now()) @map("creato_il")
+  receipt      Receipt?
+
+  @@unique([productId, userId])
+  @@index([productId, stato])
+  @@map("reviews")
+}
+
+model Receipt {
+  id       String           @id @default(uuid()) @db.Uuid
+  reviewId String           @unique @map("review_id") @db.Uuid
+  review   Review           @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  /// null dopo la verifica: il file viene cancellato, resta solo l'esito
+  filePath String?          @map("file_path")
+  esito    ModerationStatus @default(in_attesa)
+  note     String?
+
+  @@map("receipts")
+}
+
+model Summary {
+  productId            String   @id @map("product_id") @db.Uuid
+  product              Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  pro                  Json
+  contro               Json
+  difetti              Json
+  avvisoContraffazione Boolean  @default(false) @map("avviso_contraffazione")
+  nRecensioni          Int      @map("n_recensioni")
+  generatoIl           DateTime @default(now()) @map("generato_il")
+
+  @@map("summaries")
+}
+
+/// Clic in uscita verso i negozi (statistiche interne, nessun dato personale)
+model Click {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  negozio   String
+  creatoIl  DateTime @default(now()) @map("creato_il")
+
+  @@index([productId])
+  @@map("clicks")
+}

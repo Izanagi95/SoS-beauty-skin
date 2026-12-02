@@ -1,0 +1,194 @@
+import { expect, test, type Page } from "@playwright/test";
+import path from "node:path";
+
+/**
+ * Flussi principali. Richiedono: database locale con catalogo importato e login di sviluppo
+ * (Supabase non configurato) con ADMIN_EMAILS=admin@test.local.
+ */
+const here = path.resolve("tests/e2e");
+const receipt = path.join(here, "fixtures", "scontrino.png");
+
+async function login(page: Page, email: string, next = "/") {
+  await page.goto(`/accedi?next=${encodeURIComponent(next)}`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Continua con email" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/accedi"));
+}
+
+async function firstProductPath(page: Page): Promise<string> {
+  await page.goto("/cerca");
+  const href = await page.locator('a[href^="/prodotto/"]').first().getAttribute("href");
+  expect(href).toBeTruthy();
+  return href!;
+}
+
+test("ricerca con autocompletamento → scheda prodotto", async ({ page }) => {
+  await page.goto("/");
+  const box = page.getByRole("combobox");
+  await box.fill("crem");
+  const option = page.getByRole("option").first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await expect(page).toHaveURL(/\/prodotto\//);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "In sintesi" })).toBeVisible();
+});
+
+test("filtri della ricerca", async ({ page }) => {
+  await page.goto("/cerca?senzaProfumo=1&ordina=voto");
+  await expect(page.getByText(/risultati|Nessun prodotto/)).toBeVisible();
+});
+
+test("scansione: codice inserito a mano non presente → invito ad aggiungerlo", async ({ page }) => {
+  await page.goto("/scansiona");
+  await page.getByLabel("Codice a barre").fill("4006381333931");
+  await page.getByRole("button", { name: "Cerca", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Aggiungilo con 2 foto" })).toBeVisible({ timeout: 10_000 });
+});
+
+test("scansione: codice non valido", async ({ page }) => {
+  await page.goto("/scansiona");
+  await page.getByLabel("Codice a barre").fill("123");
+  await page.getByRole("button", { name: "Cerca", exact: true }).click();
+  await expect(page.getByText("Codice non valido")).toBeVisible();
+});
+
+test("le pagine protette chiedono l'accesso", async ({ page }) => {
+  await page.goto("/profilo");
+  await expect(page).toHaveURL(/\/accedi\?next=%2Fprofilo/);
+});
+
+test("recensione con scontrino → moderazione admin → pubblicata e verificata", async ({ browser }) => {
+  const userCtx = await browser.newContext();
+  const user = await userCtx.newPage();
+  const productPath = await firstProductPath(user);
+  const email = `utente-${Date.now()}@test.local`;
+  const testo = `Recensione e2e ${Date.now()}: la uso da due mesi la sera, assorbe bene e non irrita la pelle.`;
+
+  await login(user, email, `${productPath}/recensisci`);
+  await expect(user.getByRole("heading", { name: /recensione/ })).toBeVisible();
+  await user.getByRole("radio", { name: "4 stelle" }).click();
+  await user.getByLabel("La tua esperienza").fill(testo);
+  await user.getByLabel("Da quanti mesi lo usi?").fill("2");
+  await user.getByLabel(/Scontrino/).setInputFiles(receipt);
+  await user.getByRole("button", { name: "Invia recensione" }).click();
+  await expect(user).toHaveURL(/\/profilo\?inviata=1/);
+  await expect(user.getByText("In moderazione").first()).toBeVisible();
+
+  const adminCtx = await browser.newContext();
+  const admin = await adminCtx.newPage();
+  await login(admin, "admin@test.local", "/admin");
+  await expect(admin.getByRole("heading", { name: "Moderazione" })).toBeVisible();
+
+  const card = admin.locator("li", { hasText: testo });
+  await card.getByRole("button", { name: "Approva" }).click();
+  await expect(admin.locator("li", { hasText: testo })).toHaveCount(0);
+
+  await admin.goto("/admin?tab=scontrini");
+  const rc = admin.locator("li", { hasText: testo });
+  await expect(rc).toBeVisible();
+  await rc.getByRole("button", { name: "Approva" }).click();
+  // Attende la fine della moderazione (lo scontrino esce dalla coda)
+  await expect(admin.locator("li", { hasText: testo })).toHaveCount(0);
+
+  await user.goto(productPath);
+  const published = user.locator("li", { hasText: testo });
+  await expect(published).toBeVisible();
+  await expect(published.getByText("✓ Acquisto verificato")).toBeVisible();
+
+  await userCtx.close();
+  await adminCtx.close();
+});
+
+test("gli scontrini non sono accessibili ad altri utenti", async ({ page, request }) => {
+  expect((await request.get("/api/files/scontrini/qualcosa/x.png")).status()).toBe(401);
+  await login(page, `altro-${Date.now()}@test.local`);
+  const res = await page.request.get("/api/files/scontrini/qualcosa/x.png");
+  expect(res.status()).toBe(403);
+});
+
+test("sicurezza: nessun open redirect dopo il login", async ({ page }) => {
+  await login(page, `redir-${Date.now()}@test.local`, "/\\evil.example");
+  expect(new URL(page.url()).host).toBe("localhost:3100");
+  await page.goto("/accedi?next=//evil.example");
+  expect(new URL(page.url()).host).toBe("localhost:3100");
+});
+
+test("sicurezza: un file HTML spacciato per immagine viene rifiutato", async ({ page }) => {
+  const productPath = await firstProductPath(page);
+  await login(page, `upload-${Date.now()}@test.local`, `${productPath}/recensisci`);
+  await page.getByRole("radio", { name: "3 stelle" }).click();
+  await page.getByLabel("La tua esperienza").fill("Testo di prova abbastanza lungo per superare la validazione minima.");
+  await page.getByLabel(/Scontrino/).setInputFiles({
+    name: "scontrino.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("<html><script>alert(1)</script></html>"),
+  });
+  await page.getByRole("button", { name: "Invia recensione" }).click();
+  await expect(page.getByText("Il file non è un'immagine valida")).toBeVisible();
+});
+
+test("sicurezza: header HTTP e nomi pubblici non derivati dall'email", async ({ page, request }) => {
+  const res = await request.get("/come-funziona");
+  expect(res.headers()["x-frame-options"]).toBe("DENY");
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(res.headers()["x-powered-by"]).toBeUndefined();
+
+  await login(page, `mario.rossi.${Date.now()}@test.local`, "/profilo");
+  await expect(page.getByRole("heading", { name: /Ciao Utente [0-9A-F]{5}/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /mario/ })).toHaveCount(0);
+});
+
+test("privacy: export dei dati ed eliminazione dell'account", async ({ page }) => {
+  const productPath = await firstProductPath(page);
+  const email = `gdpr-${Date.now()}@test.local`;
+  const testo = `Recensione GDPR ${Date.now()}: da eliminare insieme all'account, testo abbastanza lungo.`;
+  await login(page, email, `${productPath}/recensisci`);
+  await page.getByRole("radio", { name: "5 stelle" }).click();
+  await page.getByLabel("La tua esperienza").fill(testo);
+  await page.getByLabel(/Scontrino/).setInputFiles(receipt);
+  await page.getByRole("button", { name: "Invia recensione" }).click();
+  await expect(page).toHaveURL(/\/profilo/);
+
+  const exp = await page.request.get("/api/account/export");
+  expect(exp.headers()["content-disposition"]).toContain("attachment");
+  const data = await exp.json();
+  expect(data.profilo.email).toBe(email);
+  expect(data.recensioni[0].testo).toBe(testo);
+
+  await page.getByRole("button", { name: "Elimina account" }).click();
+  await page.getByLabel(/per confermare/).fill("sbagliato");
+  await page.getByRole("button", { name: "Elimina definitivamente" }).click();
+  await expect(page.getByText("Scrivi ELIMINA per confermare.")).toBeVisible();
+
+  await page.getByLabel(/per confermare/).fill("ELIMINA");
+  await page.getByRole("button", { name: "Elimina definitivamente" }).click();
+  await expect(page.getByText("tutti i tuoi dati sono stati eliminati")).toBeVisible();
+
+  // Sessione chiusa e dati non più presenti
+  expect((await page.request.get("/api/account/export")).status()).toBe(401);
+  await page.goto("/admin?tab=recensioni");
+  await expect(page).toHaveURL(/\/accedi/);
+});
+
+test("utente normale non accede all'admin", async ({ page }) => {
+  await login(page, `curioso-${Date.now()}@test.local`, "/admin");
+  await expect(page).toHaveURL("/");
+});
+
+test("SEO: sitemap, robots e manifest", async ({ request }) => {
+  expect((await request.get("/sitemap.xml")).ok()).toBe(true);
+  expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap:");
+  expect((await (await request.get("/manifest.webmanifest")).json()).name).toBe("Recensioni Reali");
+});
+
+test("uscita verso negozio: solo negozi in whitelist", async ({ page, request }) => {
+  const productPath = await firstProductPath(page);
+  await page.goto(productPath);
+  const href = await page.getByRole("link", { name: "Douglas" }).getAttribute("href");
+  const res = await request.get(href!, { maxRedirects: 0 });
+  expect(res.status()).toBe(302);
+  expect(res.headers().location).toContain("douglas.it");
+  const bad = await request.get(href!.replace("douglas", "aliexpress"), { maxRedirects: 0 });
+  expect(bad.status()).toBe(400);
+});

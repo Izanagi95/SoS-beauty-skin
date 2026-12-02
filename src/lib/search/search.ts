@@ -1,0 +1,119 @@
+import "server-only";
+import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { normalizeQuery } from "./normalize";
+
+export const SORTS = {
+  rilevanza: "Più pertinenti",
+  voto: "Voto verificato più alto",
+  difetti: "Meno difetti segnalati",
+  qualita_prezzo: "Miglior rapporto qualità-prezzo",
+  prezzo: "Prezzo più basso",
+} as const;
+export type Sort = keyof typeof SORTS;
+
+export interface SearchParams {
+  q?: string;
+  pelle?: string;
+  senzaProfumo?: boolean;
+  maxPrezzo?: number;
+  brandId?: string;
+  sort?: Sort;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SearchHit {
+  id: string;
+  slug: string;
+  nome: string;
+  brand: string | null;
+  brandSlug: string | null;
+  immagineUrl: string | null;
+  votoMedio: number | null;
+  nRecensioni: number;
+  nVerificate: number;
+  nDifetti: number | null;
+  prezzoMin: number | null;
+  score: number;
+}
+
+/**
+ * Ricerca tollerante agli errori: word_similarity di pg_trgm sul testo normalizzato
+ * (brand + nome), più corrispondenza per prefisso/sottostringa.
+ */
+export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
+  const q = normalizeQuery(p.q ?? "");
+  const limit = Math.min(p.limit ?? 24, 100);
+  const offset = Math.max(p.offset ?? 0, 0);
+  const sort: Sort = p.sort ?? (q ? "rilevanza" : "voto");
+
+  const where: Prisma.Sql[] = [Prisma.sql`p.stato = 'approvata'`];
+  if (q) {
+    where.push(
+      Prisma.sql`(p.search_text LIKE ${"%" + q + "%"} OR word_similarity(${q}, p.search_text) > 0.4)`,
+    );
+  }
+  if (p.pelle) where.push(Prisma.sql`${p.pelle} = ANY(p.tags)`);
+  if (p.senzaProfumo) where.push(Prisma.sql`p.senza_profumo = true`);
+  if (p.maxPrezzo) where.push(Prisma.sql`o.prezzo_min <= ${p.maxPrezzo}`);
+  if (p.brandId) where.push(Prisma.sql`p.brand_id = ${p.brandId}::uuid`);
+
+  const score = q
+    ? Prisma.sql`(word_similarity(${q}, p.search_text)
+        + CASE WHEN p.search_text LIKE ${q + "%"} THEN 0.5 ELSE 0 END
+        + CASE WHEN p.search_text LIKE ${"% " + q + "%"} THEN 0.3 ELSE 0 END)`
+    : Prisma.sql`0`;
+
+  const orderBy: Record<Sort, Prisma.Sql> = {
+    rilevanza: Prisma.sql`score DESC, r.n DESC NULLS LAST`,
+    voto: Prisma.sql`r.media DESC NULLS LAST, r.n DESC NULLS LAST, p.nome`,
+    difetti: Prisma.sql`(s.n_difetti IS NULL), s.n_difetti ASC, r.media DESC NULLS LAST`,
+    qualita_prezzo: Prisma.sql`(r.media IS NULL OR o.prezzo_min IS NULL), (r.media / NULLIF(o.prezzo_min, 0)) DESC`,
+    prezzo: Prisma.sql`o.prezzo_min ASC NULLS LAST`,
+  };
+
+  const rows = await prisma.$queryRaw<
+    (Omit<SearchHit, "votoMedio" | "prezzoMin" | "nRecensioni" | "nVerificate" | "nDifetti" | "score"> & {
+      voto_medio: Prisma.Decimal | null;
+      prezzo_min: Prisma.Decimal | null;
+      n_recensioni: bigint | null;
+      n_verificate: bigint | null;
+      n_difetti: number | null;
+      score: number;
+    })[]
+  >`
+    SELECT p.id, p.slug, p.nome, b.nome AS brand, b.slug AS "brandSlug", p.immagine_url AS "immagineUrl",
+           r.media AS voto_medio, r.n AS n_recensioni, r.nv AS n_verificate,
+           s.n_difetti, o.prezzo_min, ${score}::float AS score
+    FROM products p
+    LEFT JOIN brands b ON b.id = p.brand_id
+    LEFT JOIN LATERAL (
+      SELECT round(avg(voto)::numeric, 2) AS media, count(*) AS n, count(*) FILTER (WHERE verificata) AS nv
+      FROM reviews WHERE product_id = p.id AND stato = 'approvata'
+    ) r ON true
+    LEFT JOIN LATERAL (
+      SELECT jsonb_array_length(contro) + jsonb_array_length(difetti) AS n_difetti
+      FROM summaries WHERE product_id = p.id
+    ) s ON true
+    LEFT JOIN LATERAL (SELECT min(prezzo) AS prezzo_min FROM offers WHERE product_id = p.id) o ON true
+    WHERE ${Prisma.join(where, " AND ")}
+    ORDER BY ${orderBy[sort]}, p.id
+    LIMIT ${limit} OFFSET ${offset}
+  `;
+
+  return rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    nome: r.nome,
+    brand: r.brand,
+    brandSlug: r.brandSlug,
+    immagineUrl: r.immagineUrl,
+    votoMedio: r.voto_medio == null || Number(r.n_recensioni) === 0 ? null : Number(r.voto_medio),
+    nRecensioni: Number(r.n_recensioni ?? 0),
+    nVerificate: Number(r.n_verificate ?? 0),
+    nDifetti: r.n_difetti,
+    prezzoMin: r.prezzo_min == null ? null : Number(r.prezzo_min),
+    score: r.score,
+  }));
+}

@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Recensioni Reali
 
-## Getting Started
+Web app (PWA) per recensioni skincare verificate: ricerca tollerante agli errori, scansione del codice a barre, recensioni con scontrino, moderazione, riassunti IA basati solo su recensioni reali.
 
-First, run the development server:
+Stack: Next.js 16 (App Router) · TypeScript · Tailwind 4 · Prisma 7 + Postgres · Supabase (Auth/Storage, opzionale in locale) · Gemini (opzionale) · Vitest · Playwright.
+
+## Avvio in locale (nessun servizio esterno)
 
 ```bash
+npm install
+npm run db:local          # Postgres locale su :54329 (lascialo aperto in un terminale)
+npx prisma migrate deploy
+npm run import:obf        # importa prodotti skincare da Open Beauty Facts
+npm run seed:demo         # facoltativo: utenti e recensioni finte
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Copia `.env.example` in `.env` e usa `postgresql://postgres:postgres@localhost:54329/postgres` per `DATABASE_URL` e `DIRECT_URL`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Senza Supabase l'accesso è in **modalità sviluppo**: basta un'email qualsiasi. Metti la tua email in `ADMIN_EMAILS` per vedere `/admin`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Variabili d'ambiente
 
-## Learn More
+| Variabile | Obbligatoria | Effetto |
+|---|---|---|
+| `DATABASE_URL`, `DIRECT_URL` | sì | Database (pooler per l'app, diretta per le migrazioni) |
+| `NEXT_PUBLIC_SITE_URL` | in produzione | URL canonico per sitemap e metadati |
+| `ADMIN_EMAILS` | no | Email (separate da virgola) con accesso alla moderazione |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | in produzione | Login reale (magic link, Google) e storage su Supabase. Crea i bucket privati `mpf-prodotti` e `mpf-scontrini` |
+| `STORAGE_BUCKET_PREFIX` | no | Prefisso dei bucket su Supabase (default `mpf-`). Le cartelle locali in `./uploads` non lo usano |
+| `ALLOW_EMAIL_SIGNUP` | no | `1` apre le registrazioni via email (magic link). Spento: con l'email entrano solo gli account esistenti. Attivalo dopo aver configurato un SMTP vero |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | no | Riassunti IA. Senza chiave i riassunti non vengono generati |
+| `AWIN_PUBLISHER_ID` | no | Trasforma i link YesStyle (e altri con merchant Awin) in link di affiliazione |
+| `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` | no | Analytics |
+| `ALLOW_DEV_AUTH` | **mai in produzione** | Abilita il login di sviluppo in una build di produzione (solo test e2e) |
 
-To learn more about Next.js, take a look at the following resources:
+## Comandi
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Comando | Cosa fa |
+|---|---|
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm test` | Test unitari + integrazione (quelli sul DB vengono saltati se il DB non risponde) |
+| `npm run test:e2e` | Playwright: build di produzione + flussi completi (serve il DB locale con catalogo) |
+| `npm run lint`, `npm run typecheck` | Controlli statici |
+| `npm run import:obf -- --pages 10` | Import da API OBF (limitato a ~10 pagine). Per tutto il catalogo: `-- --file dump.jsonl` |
+| `npm run summaries` | Rigenera tutti i riassunti IA |
+| `npm run seed:demo` / `-- --clean` | Aggiunge / rimuove dati demo |
+| `npm run cleanup:receipts` (`-- --dry`) | Cancella i file di scontrini già moderati, orfani o in attesa da oltre 90 giorni. Da eseguire ogni giorno in produzione |
+| `npm run db:migrate:new -- --name xyz` | Crea una nuova migrazione |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Struttura
 
-## Deploy on Vercel
+```
+src/app/            pagine e route (prodotto, brand, cerca, scansiona, aggiungi, profilo, admin, api)
+src/lib/search      normalizzazione query e ricerca pg_trgm con filtri/ordinamenti
+src/lib/catalog     import OBF, tag pelle, EAN, slug, query prodotto
+src/lib/reviews     server action recensioni, badge/punti, avviso contraffazione, servizio riassunti
+src/lib/ai          prompt, schema e validazione dei riassunti, client Gemini
+src/lib/spam        punteggio anti-spam
+src/lib/auth        sessione (Supabase o sviluppo), azioni di login
+src/lib/storage     file su Supabase Storage o ./uploads in locale
+src/lib/affiliate   whitelist negozi e deep link Awin
+prisma/             schema e migrazioni (incluse estensioni e indici pg_trgm)
+scripts/            db locale, import OBF, seed demo, riassunti
+tests/              integrazione (DB) ed e2e (Playwright)
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Note di sicurezza
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Prisma scavalca la Row Level Security di Supabase: i permessi sono controllati nel codice server (`requireUser`, `requireAdmin`, controllo proprietario in `/api/files`).
+- Gli scontrini sono serviti solo al proprietario e agli admin, mai pubblicati, e il file viene cancellato appena moderato (resta solo l'esito).
+- GDPR: dal profilo l'utente scarica i propri dati in JSON (`/api/account/export`) ed elimina l'account (recensioni, scontrini, profilo e utente Supabase).
+- Limiti di frequenza su login, recensioni, prodotti, ricerca, scansione e clic. Sono in memoria: con più istanze serverless usare un archivio condiviso.
+- `/vai/...` costruisce l'URL del negozio lato server dalla whitelist: nessun open redirect.
+- I riassunti IA scartano ogni punto che non cita recensioni approvate esistenti; sotto 5 recensioni non viene mostrato nulla.
