@@ -1,0 +1,52 @@
+import { readLabel } from "@/lib/ai/label";
+import { geminiClient } from "@/lib/ai/llm";
+import { features } from "@/lib/env";
+import { matchLabel } from "@/lib/search/label";
+import { clientIp, rateLimit, sniffMime } from "@/lib/security";
+
+const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
+
+/**
+ * Riconoscimento dall'etichetta. Due modalità:
+ * - JSON { testo }: testo già letto sul telefono (OCR locale) → confronto col catalogo
+ * - multipart "foto": immagine letta da Gemini (solo se configurato). La foto non viene salvata.
+ * Risposta: { letto, candidati: [{ slug, nome, brand, immagineUrl, score }] }
+ */
+export async function POST(req: Request) {
+  const ip = clientIp(req.headers);
+  const type = req.headers.get("content-type") ?? "";
+  let text = "";
+
+  if (type.includes("application/json")) {
+    if (!rateLimit(`riconosci-testo:${ip}`, 60, 60_000)) return tooMany();
+    const body = (await req.json().catch(() => null)) as { testo?: unknown } | null;
+    text = typeof body?.testo === "string" ? body.testo.slice(0, 2000) : "";
+  } else if (type.includes("multipart/form-data")) {
+    if (!features.ai) return Response.json({ error: "Riconoscimento da foto non configurato" }, { status: 501 });
+    // Ogni foto costa una chiamata all'IA: limite più stretto
+    if (!rateLimit(`riconosci-foto:${ip}`, 20, 60_000)) return tooMany();
+    const file = (await req.formData().catch(() => null))?.get("foto");
+    if (!(file instanceof File) || file.size === 0 || file.size > MAX_IMAGE_BYTES) {
+      return Response.json({ error: "Foto mancante o troppo grande" }, { status: 400 });
+    }
+    const data = Buffer.from(await file.arrayBuffer());
+    const mime = sniffMime(data);
+    if (mime !== "image/jpeg" && mime !== "image/png" && mime !== "image/webp") {
+      return Response.json({ error: "Il file non è un'immagine valida" }, { status: 400 });
+    }
+    try {
+      text = await readLabel(geminiClient, { data, mime });
+    } catch {
+      return Response.json({ error: "Riconoscimento non disponibile, riprova" }, { status: 502 });
+    }
+  } else {
+    return Response.json({ error: "Formato richiesta non supportato" }, { status: 415 });
+  }
+
+  const candidati = await matchLabel(text);
+  return Response.json({ letto: text.slice(0, 200), candidati }, { headers: { "cache-control": "no-store" } });
+}
+
+function tooMany() {
+  return Response.json({ error: "Troppe richieste, rallenta un attimo" }, { status: 429 });
+}

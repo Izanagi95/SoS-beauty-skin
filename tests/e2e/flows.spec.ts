@@ -53,6 +53,28 @@ test("scansione: codice non valido", async ({ page }) => {
   await expect(page.getByText("Codice non valido")).toBeVisible();
 });
 
+test("riconoscimento dall'etichetta: foto di una confezione → prodotto proposto", async ({ page }) => {
+  test.setTimeout(120_000); // la prima volta il browser scarica il modello OCR
+  const productPath = await firstProductPath(page);
+  await page.goto(productPath);
+  const nome = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
+
+  // "Foto" di un'etichetta: testo del prodotto con rumore tipico (formato, ingredienti)
+  await page.setViewportSize({ width: 800, height: 500 });
+  await page.setContent(`<body style="margin:0;background:#f4efe9;font-family:Arial">
+    <div style="padding:60px;transform:rotate(-2deg)">
+      <p style="font-size:44px;font-weight:bold;margin:0">${nome}</p>
+      <p style="font-size:22px">50 ml · Ingredients: aqua, glycerin</p></div></body>`);
+  const label = await page.screenshot({ type: "jpeg" });
+
+  await page.goto("/scansiona");
+  await page.locator('input[type="file"]').setInputFiles({ name: "etichetta.jpg", mimeType: "image/jpeg", buffer: label });
+  const proposta = page.locator(`a[href="${productPath}"]`, { hasText: nome });
+  await expect(proposta.first()).toBeVisible({ timeout: 90_000 });
+  await proposta.first().click();
+  await expect(page).toHaveURL(productPath);
+});
+
 test("le pagine protette chiedono l'accesso", async ({ page }) => {
   await page.goto("/profilo");
   await expect(page).toHaveURL(/\/accedi\?next=%2Fprofilo/);

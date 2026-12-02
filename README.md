@@ -1,6 +1,6 @@
 # SoS Beauty Skin
 
-Web app (PWA) per recensioni skincare verificate: ricerca tollerante agli errori, scansione del codice a barre, recensioni con scontrino, moderazione, riassunti IA basati solo su recensioni reali.
+Web app (PWA) per recensioni skincare verificate: ricerca tollerante agli errori, scansione del codice a barre o riconoscimento dell'etichetta (anche prodotti aperti), recensioni con scontrino, moderazione, riassunti IA basati solo su recensioni reali.
 
 Stack: Next.js 16 (App Router) · TypeScript · Tailwind 4 · Prisma 7 + Postgres · Supabase (Auth/Storage, opzionale in locale) · Gemini (opzionale) · Vitest · Playwright.
 
@@ -29,7 +29,7 @@ Senza Supabase l'accesso è in **modalità sviluppo**: basta un'email qualsiasi.
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | in produzione | Login reale (magic link, Google) e storage su Supabase. Crea i bucket privati `mpf-prodotti` e `mpf-scontrini` |
 | `STORAGE_BUCKET_PREFIX` | no | Prefisso dei bucket su Supabase (default `mpf-`). Le cartelle locali in `./uploads` non lo usano |
 | `ALLOW_EMAIL_SIGNUP` | no | `1` apre le registrazioni via email (magic link). Spento: con l'email entrano solo gli account esistenti. Attivalo dopo aver configurato un SMTP vero |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | no | Riassunti IA. Senza chiave i riassunti non vengono generati |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | no | Riassunti IA e lettura delle etichette dalle foto. Senza chiave i riassunti non vengono generati e le etichette sono lette con OCR sul telefono (Tesseract) |
 | `AWIN_PUBLISHER_ID` | no | Trasforma i link YesStyle (e altri con merchant Awin) in link di affiliazione |
 | `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` | no | Analytics |
 | `ALLOW_DEV_AUTH` | **mai in produzione** | Abilita il login di sviluppo in una build di produzione (solo test e2e) |
@@ -71,5 +71,6 @@ tests/              integrazione (DB) ed e2e (Playwright)
 - Gli scontrini sono serviti solo al proprietario e agli admin, mai pubblicati, e il file viene cancellato appena moderato (resta solo l'esito).
 - GDPR: dal profilo l'utente scarica i propri dati in JSON (`/api/account/export`) ed elimina l'account (recensioni, scontrini, profilo e utente Supabase).
 - Limiti di frequenza su login, recensioni, prodotti, ricerca, scansione e clic. Sono in memoria: con più istanze serverless usare un archivio condiviso.
+- Riconoscimento etichetta (`/api/riconosci`): le foto non vengono salvate. Senza Gemini l'OCR gira nel browser e al server arriva solo il testo.
 - `/vai/...` costruisce l'URL del negozio lato server dalla whitelist: nessun open redirect.
 - I riassunti IA scartano ogni punto che non cita recensioni approvate esistenti; sotto 5 recensioni non viene mostrato nulla.

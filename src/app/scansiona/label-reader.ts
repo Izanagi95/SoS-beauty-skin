@@ -1,0 +1,61 @@
+"use client";
+
+import type { Worker } from "tesseract.js";
+
+export interface Candidate {
+  slug: string;
+  nome: string;
+  brand: string | null;
+  immagineUrl: string | null;
+  score: number;
+}
+
+export interface LabelResult {
+  letto: string;
+  candidati: Candidate[];
+}
+
+/** Riduce l'immagine (lato lungo max `maxSide`) e la restituisce come JPEG. */
+export async function toJpeg(source: HTMLVideoElement | ImageBitmap, maxSide = 1024): Promise<Blob | null> {
+  const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
+  const h = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+  if (!w || !h) return null;
+  const k = Math.min(1, maxSide / Math.max(w, h));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(w * k);
+  canvas.height = Math.round(h * k);
+  canvas.getContext("2d")!.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+}
+
+let worker: Promise<Worker> | null = null;
+
+/** OCR nel browser: l'immagine non lascia il dispositivo. Il modello (~10 MB) si scarica una volta. */
+async function ocr(image: Blob): Promise<string> {
+  worker ??= import("tesseract.js").then((t) => t.createWorker(["ita", "eng"]));
+  const { data } = await (await worker).recognize(image);
+  return data.text;
+}
+
+/**
+ * Legge l'etichetta e cerca i prodotti corrispondenti.
+ * Con l'IA configurata la foto va al server (più precisa con loghi e scritte stilizzate),
+ * altrimenti il testo viene letto sul telefono e al server arriva solo il testo.
+ */
+export async function readLabel(image: Blob, aiVision: boolean): Promise<LabelResult> {
+  let res: Response;
+  if (aiVision) {
+    const form = new FormData();
+    form.append("foto", image, "etichetta.jpg");
+    res = await fetch("/api/riconosci", { method: "POST", body: form });
+  } else {
+    const testo = await ocr(image);
+    res = await fetch("/api/riconosci", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ testo }),
+    });
+  }
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Errore");
+  return res.json();
+}
