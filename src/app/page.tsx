@@ -3,6 +3,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { SearchBox } from "@/components/SearchBox";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
 import { searchProducts } from "@/lib/search/search";
+import { Icon } from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function Home(props: PageProps<"/">) {
         <div className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row">
           <SearchBox />
           <Link href="/scansiona" className="btn-secondary !py-3 sm:shrink-0">
-            <span aria-hidden>▦</span> Scansiona codice
+            <Icon name="scan" /> Scansiona
           </Link>
         </div>
       </section>

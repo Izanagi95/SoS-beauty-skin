@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { track } from "@/lib/analytics";
+import { Icon } from "@/components/Icon";
 
 /** Apre il menu di condivisione nativo del telefono (WhatsApp, ecc.), altrimenti copia il link. */
 export function ShareButton({ title, text }: { title: string; text: string }) {
@@ -25,7 +26,13 @@ export function ShareButton({ title, text }: { title: string; text: string }) {
 
   return (
     <button type="button" onClick={share} className="btn-secondary">
-      {copied ? "Link copiato ✓" : "Condividi scheda"}
+      {copied ? (
+        <>
+          <Icon name="check" /> Link copiato
+        </>
+      ) : (
+        "Condividi scheda"
+      )}
     </button>
   );
 }

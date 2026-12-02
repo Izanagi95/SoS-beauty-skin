@@ -116,7 +116,7 @@ test("recensione con scontrino → moderazione admin → pubblicata e verificata
   await user.goto(productPath);
   const published = user.locator("li", { hasText: testo });
   await expect(published).toBeVisible();
-  await expect(published.getByText("✓ Acquisto verificato")).toBeVisible();
+  await expect(published.getByText("Acquisto verificato", { exact: true })).toBeVisible();
 
   await userCtx.close();
   await adminCtx.close();

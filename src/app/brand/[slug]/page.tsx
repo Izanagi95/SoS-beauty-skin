@@ -98,7 +98,7 @@ export default async function BrandPage(props: PageProps<"/brand/[slug]">) {
                   <td className="py-2 pr-3">{p.votoMedio?.toFixed(1) ?? "—"}</td>
                   <td className="py-2 pr-3">
                     {p.nRecensioni}
-                    {p.nVerificate > 0 && <span className="text-muted"> ({p.nVerificate} ✓)</span>}
+                    {p.nVerificate > 0 && <span className="text-muted"> ({p.nVerificate} verificate)</span>}
                   </td>
                   <td className="py-2 pr-3">{p.nDifetti ?? "—"}</td>
                   <td className="py-2">{p.prezzoMin != null ? `${p.prezzoMin.toFixed(2)} €` : "—"}</td>

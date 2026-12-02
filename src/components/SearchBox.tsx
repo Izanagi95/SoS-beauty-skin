@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
+import { StarIcon } from "@/components/Icon";
 
 interface Suggestion {
   slug: string;
@@ -134,7 +135,12 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
                 <span className="block truncate text-sm font-medium">{s.nome}</span>
                 <span className="block truncate text-xs text-muted">
                   {s.brand ?? "—"}
-                  {s.votoMedio != null && ` · ★ ${s.votoMedio.toFixed(1)}`}
+                  {s.votoMedio != null && (
+                    <>
+                      {" · "}
+                      <StarIcon className="h-3 w-3 align-[-1px]" /> {s.votoMedio.toFixed(1)}
+                    </>
+                  )}
                 </span>
               </span>
             </li>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Stars } from "@/components/Stars";
 import { moderateProduct, moderateReceipt, moderateReview } from "@/lib/admin/actions";
 import { requireAdmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -86,7 +87,7 @@ async function ReviewQueue() {
               <Link href={`/prodotto/${r.product.slug}`} className="font-medium hover:underline">
                 {r.product.nome}
               </Link>
-              <span>{"★".repeat(r.voto)}</span>
+              <Stars value={r.voto} size="text-sm" />
               <span className="text-muted">da {r.user.nome ?? r.user.email}</span>
               {r.mesiUtilizzo != null && <span className="text-muted">· {r.mesiUtilizzo} mesi</span>}
               {r.receipt && <span className="rounded-full bg-accent-soft px-2 text-xs text-accent">con scontrino</span>}

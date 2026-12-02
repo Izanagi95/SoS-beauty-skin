@@ -1,0 +1,66 @@
+import type { SVGProps } from "react";
+
+/** Icone a linea sottile, coerenti in tutta l'app (niente emoji o simboli di testo). */
+const PATHS = {
+  camera: (
+    <>
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+      <circle cx="12" cy="13" r="3" />
+    </>
+  ),
+  scan: <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 8v8M12 8v8M16 8v8" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  verified: (
+    <>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  award: (
+    <>
+      <circle cx="12" cy="8" r="6" />
+      <path d="M15.5 12.9 17 22l-5-3-5 3 1.5-9.1" />
+    </>
+  ),
+  arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7" />,
+  arrowRight: <path d="M5 12h14M12 5l7 7-7 7" />,
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, className = "h-4 w-4", ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className={`inline-block shrink-0 ${className}`}
+      {...rest}
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+const STAR = "M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z";
+
+/** Stella piena, vuota o a metà (fill da 0 a 1). */
+export function StarIcon({ fill = 1, className = "h-4 w-4" }: { fill?: number; className?: string }) {
+  const pct = Math.max(0, Math.min(1, fill)) * 100;
+  return (
+    <span aria-hidden className={`relative inline-block shrink-0 ${className}`}>
+      <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-border">
+        <path d={STAR} fill="currentColor" />
+      </svg>
+      <span className="absolute inset-0 overflow-hidden" style={{ width: `${pct}%` }}>
+        <svg viewBox="0 0 24 24" className="h-full text-amber-500" style={{ width: `${10000 / Math.max(pct, 1)}%` }}>
+          <path d={STAR} fill="currentColor" />
+        </svg>
+      </span>
+    </span>
+  );
+}

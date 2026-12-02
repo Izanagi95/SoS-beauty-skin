@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { addProduct, type AddProductState } from "@/lib/catalog/actions";
+import { Icon } from "@/components/Icon";
 
 /** Ridimensiona la foto lato client (max 1600px, JPEG) per upload veloci da mobile. */
 async function compress(file: File): Promise<File> {
@@ -28,8 +29,8 @@ function PhotoInput({ name, label, error }: { name: string; label: string; error
         // eslint-disable-next-line @next/next/no-img-element
         <img src={preview} alt="" className="h-32 w-full rounded-lg object-contain" />
       ) : (
-        <span className="flex h-32 items-center text-3xl text-muted" aria-hidden>
-          📷
+        <span className="flex h-32 items-center text-muted">
+          <Icon name="camera" className="h-9 w-9" />
         </span>
       )}
       <span className="font-medium">{label}</span>

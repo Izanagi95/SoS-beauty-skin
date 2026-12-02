@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { SearchBox } from "@/components/SearchBox";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
 import { searchProducts, SORTS, type Sort } from "@/lib/search/search";
+import { Icon } from "@/components/Icon";
 
 const PAGE_SIZE = 24;
 
@@ -125,14 +126,14 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
         <nav className="mt-6 flex justify-between" aria-label="Pagine">
           {page > 1 ? (
             <Link className="btn-secondary" href={pageHref(page - 1)}>
-              ← Precedenti
+              <Icon name="arrowLeft" /> Precedenti
             </Link>
           ) : (
             <span />
           )}
           {hasNext && (
             <Link className="btn-secondary" href={pageHref(page + 1)}>
-              Successivi →
+              Successivi <Icon name="arrowRight" />
             </Link>
           )}
         </nav>

@@ -11,6 +11,7 @@ import { CATEGORY_LABELS } from "@/lib/catalog/obf";
 import { getProductBySlug } from "@/lib/catalog/queries";
 import { MIN_REVIEWS_FOR_SUMMARY } from "@/lib/env";
 import { badgeName } from "@/lib/reviews/badges";
+import { Icon } from "@/components/Icon";
 
 /** Pagine generate alla prima visita e rigenerate ogni ora (o subito dopo una moderazione). */
 export const revalidate = 3600;
@@ -192,7 +193,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                   className="card flex items-center justify-between p-3 hover:shadow-md"
                 >
                   <span className="font-medium">{o.negozio}</span>
-                  <span>{o.prezzo != null ? `${Number(o.prezzo).toFixed(2)} €` : "Vedi prezzo"} →</span>
+                  <span>{o.prezzo != null ? `${Number(o.prezzo).toFixed(2)} €` : "Vedi prezzo"} <Icon name="arrowRight" className="ml-1 h-4 w-4 align-[-3px]" /></span>
                 </a>
               </li>
             ))}
@@ -240,7 +241,8 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                 <span className="font-medium">{r.user.nome ?? "Utente"}</span>
                 {r.verificata && (
                   <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">
-                    ✓ Acquisto verificato
+                    <Icon name="verified" className="mr-1 h-3.5 w-3.5 align-[-2px]" />
+                    Acquisto verificato
                   </span>
                 )}
                 {r.mesiUtilizzo != null && <span className="text-muted">· usato per {r.mesiUtilizzo} mesi</span>}

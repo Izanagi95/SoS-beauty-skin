@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { submitReview, type ReviewFormState } from "@/lib/reviews/actions";
+import { StarIcon } from "@/components/Icon";
 
 interface Initial {
   voto: number;
@@ -38,9 +39,9 @@ export function ReviewForm({ productId, initial }: { productId: string; initial?
               aria-checked={voto === n}
               aria-label={`${n} stelle`}
               onClick={() => setVoto(n)}
-              className={`text-3xl ${n <= voto ? "text-amber-500" : "text-border"}`}
+              className="p-0.5"
             >
-              ★
+              <StarIcon fill={n <= voto ? 1 : 0} className="h-8 w-8" />
             </button>
           ))}
         </div>

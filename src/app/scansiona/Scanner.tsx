@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { cleanEan, isValidEan } from "@/lib/catalog/ean";
 import { readLabel, toJpeg, type Candidate } from "./label-reader";
+import { Icon } from "@/components/Icon";
 
 type State =
   | { kind: "idle" }
@@ -272,7 +273,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       )}
 
       <label className="btn-secondary w-full cursor-pointer">
-        📷 Fotografa l&apos;etichetta
+        <Icon name="camera" /> Fotografa l&apos;etichetta
         <input
           type="file"
           accept="image/*"

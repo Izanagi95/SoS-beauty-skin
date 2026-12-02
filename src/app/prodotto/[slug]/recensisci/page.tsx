@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { ReviewForm } from "./ReviewForm";
+import { Icon } from "@/components/Icon";
 
 export const metadata: Metadata = { title: "Scrivi una recensione", robots: { index: false } };
 
@@ -20,8 +21,8 @@ export default async function WriteReviewPage(props: PageProps<"/prodotto/[slug]
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-6">
-      <Link href={`/prodotto/${slug}`} className="text-sm text-muted hover:underline">
-        ← {product.brand?.nome} {product.nome}
+      <Link href={`/prodotto/${slug}`} className="inline-flex items-center gap-1 text-sm text-muted hover:underline">
+        <Icon name="arrowLeft" /> {product.brand?.nome} {product.nome}
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">{existing ? "Modifica la tua recensione" : "Scrivi una recensione"}</h1>
       <p className="mt-1 text-sm text-muted">
