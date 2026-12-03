@@ -1,7 +1,9 @@
 import { readLabel } from "@/lib/ai/label";
 import { geminiClient } from "@/lib/ai/llm";
 import { features } from "@/lib/env";
+import { lookupEan } from "@/lib/catalog/lookup";
 import { matchLabel } from "@/lib/search/label";
+import { findEansInText } from "@/lib/search/label-text";
 import { clientIp, rateLimit, sniffMime } from "@/lib/security";
 
 const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
@@ -10,7 +12,8 @@ const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
  * Riconoscimento dall'etichetta. Due modalità:
  * - JSON { testo }: testo già letto sul telefono (OCR locale) → confronto col catalogo
  * - multipart "foto": immagine letta da Gemini (solo se configurato). La foto non viene salvata.
- * Risposta: { letto, candidati: [{ slug, nome, brand, immagineUrl, score }] }
+ * Se nel testo (o tra le cifre lette dall'IA sotto le barre) c'è un codice a barre valido, si usa quello.
+ * Risposta: { letto, codice?, slug?, candidati: [{ slug, nome, brand, immagineUrl, score }], incerti }
  */
 export async function POST(req: Request) {
   const ip = clientIp(req.headers);
@@ -21,13 +24,15 @@ export async function POST(req: Request) {
   }
   const type = req.headers.get("content-type") ?? "";
   let text = "";
+  let codiceAi: string | null = null;
 
   if (type.includes("application/json")) {
     if (!rateLimit(`riconosci-testo:${ip}`, 60, 60_000)) return tooMany();
     const body = (await req.json().catch(() => null)) as { testo?: unknown } | null;
     text = typeof body?.testo === "string" ? body.testo.slice(0, 2000) : "";
   } else if (type.includes("multipart/form-data")) {
-    if (!features.ai) return Response.json({ error: "Riconoscimento da foto non configurato" }, { status: 501 });
+    if (!features.ai)
+      return Response.json({ error: "Riconoscimento da foto non configurato" }, { status: 501 });
     // Ogni foto costa una chiamata all'IA: limite più stretto
     if (!rateLimit(`riconosci-foto:${ip}`, 20, 60_000)) return tooMany();
     const file = (await req.formData().catch(() => null))?.get("foto");
@@ -40,7 +45,7 @@ export async function POST(req: Request) {
       return Response.json({ error: "Il file non è un'immagine valida" }, { status: 400 });
     }
     try {
-      text = await readLabel(geminiClient, { data, mime });
+      ({ testo: text, codice: codiceAi } = await readLabel(geminiClient, { data, mime }));
     } catch {
       return Response.json({ error: "Riconoscimento non disponibile, riprova" }, { status: 502 });
     }
@@ -48,8 +53,22 @@ export async function POST(req: Request) {
     return Response.json({ error: "Formato richiesta non supportato" }, { status: 415 });
   }
 
-  const candidati = await matchLabel(text);
-  return Response.json({ letto: text.slice(0, 200), candidati }, { headers: { "cache-control": "no-store" } });
+  const letto = text.slice(0, 200);
+  const headers = { "cache-control": "no-store" };
+  // Codice a barre scritto in cifre: è il riconoscimento più sicuro
+  const codici = findEansInText(`${codiceAi ?? ""}\n${text}`);
+  for (const codice of codici) {
+    const r = await lookupEan(codice);
+    if (r.status === "trovato") {
+      return Response.json(
+        { letto, codice, slug: r.slug, candidati: [], incerti: false },
+        { headers },
+      );
+    }
+  }
+
+  const { candidati, incerti } = await matchLabel(text);
+  return Response.json({ letto, codice: codici[0] ?? null, candidati, incerti }, { headers });
 }
 
 function tooMany() {

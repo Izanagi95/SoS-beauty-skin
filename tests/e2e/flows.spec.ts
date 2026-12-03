@@ -154,6 +154,47 @@ test("scansione: foto dalla galleria con il codice a barre → scheda prodotto",
   await page.waitForURL(`**/prodotto/${slug}`, { timeout: 20_000 });
 });
 
+test("scansione: foto con solo le cifre del codice (barre illeggibili) → scheda prodotto", async ({
+  page,
+}) => {
+  test.setTimeout(120_000); // senza IA il browser scarica il modello OCR
+  const db = new Client({
+    connectionString:
+      process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:54329/postgres",
+  });
+  await db.connect();
+  const { rows } = await db.query(
+    `SELECT slug, ean FROM products WHERE stato = 'approvata' AND ean ~ '^[0-9]{13}$' LIMIT 1`,
+  );
+  await db.end();
+  test.skip(!rows.length, "serve un prodotto con EAN-13 nel catalogo locale");
+  const { slug, ean } = rows[0] as { slug: string; ean: string };
+
+  await page.goto("/scansiona");
+  // Cifre stampate come sotto un codice a barre: "8 809598 450103"
+  const printed = `${ean[0]} ${ean.slice(1, 7)} ${ean.slice(7)}`;
+  const png = await page.evaluate((text) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 260;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 900, 260);
+    ctx.fillStyle = "#000";
+    ctx.font = "bold 72px monospace";
+    ctx.fillText(text, 60, 150);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }, printed);
+  await page
+    .locator('input[type="file"][multiple]')
+    .setInputFiles({
+      name: "cifre.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+  await page.waitForURL(`**/prodotto/${slug}`, { timeout: 90_000 });
+});
+
 test("scansione: codice non valido", async ({ page }) => {
   await page.goto("/scansiona");
   await page.getByLabel("Codice a barre").fill("123");

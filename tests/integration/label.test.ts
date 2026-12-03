@@ -18,7 +18,9 @@ describe.skipIf(!dbAvailable)("riconoscimento etichetta", () => {
   });
 
   it("trova il prodotto dal testo sporco letto sull'etichetta", async () => {
-    const brand = await prisma.brand.create({ data: { nome: "Zyntheria", slug: "labeltest-brand" } });
+    const brand = await prisma.brand.create({
+      data: { nome: "Zyntheria", slug: "labeltest-brand" },
+    });
     await prisma.product.create({
       data: {
         nome: "Siero Notturno Rigenerante",
@@ -28,10 +30,11 @@ describe.skipIf(!dbAvailable)("riconoscimento etichetta", () => {
       },
     });
     // OCR di una confezione aperta: errori di lettura, ingredienti, formato
-    const ocr = "ZYNTHERlA\nSIERO NOTTURN0 RIGENERANTE\n30 ml Ingredients: aqua, glycerin, niacinamide";
-    const res = await matchLabel(ocr);
+    const ocr =
+      "ZYNTHERlA\nSIERO NOTTURN0 RIGENERANTE\n30 ml Ingredients: aqua, glycerin, niacinamide";
+    const { candidati: res } = await matchLabel(ocr);
     expect(res[0]?.slug).toBe("labeltest-1");
-    expect(await matchLabel("scatola vuota senza scritte utili")).not.toContainEqual(
+    expect((await matchLabel("scatola vuota senza scritte utili")).candidati).not.toContainEqual(
       expect.objectContaining({ slug: "labeltest-1" }),
     );
   });

@@ -76,7 +76,10 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
   };
 
   const query = prisma.$queryRaw<
-    (Omit<SearchHit, "votoMedio" | "prezzoMin" | "nRecensioni" | "nVerificate" | "nDifetti" | "score"> & {
+    (Omit<
+      SearchHit,
+      "votoMedio" | "prezzoMin" | "nRecensioni" | "nVerificate" | "nDifetti" | "score"
+    > & {
       voto_medio: Prisma.Decimal | null;
       prezzo_min: Prisma.Decimal | null;
       n_recensioni: bigint | null;
@@ -105,7 +108,12 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
   `;
   // SET LOCAL vale solo dentro questa transazione: non tocca altre connessioni del pooler
   const rows = q
-    ? (await prisma.$transaction([prisma.$executeRaw`SET LOCAL pg_trgm.word_similarity_threshold = 0.4`, query]))[1]
+    ? (
+        await prisma.$transaction([
+          prisma.$executeRaw`SET LOCAL pg_trgm.word_similarity_threshold = 0.4`,
+          query,
+        ])
+      )[1]
     : await query;
 
   return rows.map((r) => ({

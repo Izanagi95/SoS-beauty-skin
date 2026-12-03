@@ -13,6 +13,12 @@ export interface Candidate {
 export interface LabelResult {
   letto: string;
   candidati: Candidate[];
+  /** I candidati sono solo somiglianze deboli ("forse è…") */
+  incerti?: boolean;
+  /** Codice a barre letto in cifre sull'etichetta */
+  codice?: string | null;
+  /** Prodotto trovato direttamente da quel codice */
+  slug?: string;
 }
 
 /** Riduce l'immagine (lato lungo max `maxSide`) e la restituisce come JPEG. */

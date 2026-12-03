@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { cleanEan, isValidEan } from "@/lib/catalog/ean";
-import { readLabel, toJpeg, type Candidate } from "./label-reader";
+import { readLabel, toJpeg, type Candidate, type LabelResult } from "./label-reader";
 import { findBarcode, loadPhoto, photoToJpeg } from "./photo";
 import { Icon } from "@/components/Icon";
 import { LinkBarcode } from "./LinkBarcode";
@@ -55,6 +55,13 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
   const [labelError, setLabelError] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [dragging, setDragging] = useState(false);
+  /** Candidati trovati solo con una corrispondenza debole ("forse") */
+  const [incerti, setIncerti] = useState(false);
+  const sureRef = useRef(false);
+  /** Ultimo testo letto sull'etichetta, per proporre una ricerca se non trova niente */
+  const [letto, setLetto] = useState("");
+  /** Torcia della fotocamera: null se il telefono non la supporta */
+  const [torch, setTorch] = useState<{ on: boolean; toggle: () => void } | null>(null);
 
   const clearPhoto = useCallback(() => {
     setPhoto((p) => {
@@ -86,27 +93,54 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
     [router],
   );
 
+  /**
+   * Usa il risultato della lettura di un'etichetta: codice a barre scritto in cifre (il più sicuro),
+   * poi i prodotti trovati per nome. true se ha già portato l'utente a una scheda o a un codice.
+   */
+  const applyLabel = useCallback(
+    async (r: LabelResult): Promise<boolean> => {
+      if (r.letto) setLetto(r.letto);
+      if (r.slug) {
+        stopRef.current();
+        track("Codice letto in cifre");
+        router.push(`/prodotto/${r.slug}`);
+        return true;
+      }
+      // Codice letto ma non in catalogo: se ci sono prodotti trovati per nome, mostra prima quelli
+      if (r.codice && !r.candidati.length) {
+        await lookup(r.codice);
+        return true;
+      }
+      return false;
+    },
+    [lookup, router],
+  );
+
   /** Legge un'immagine (fotogramma o foto) e aggiorna i candidati. */
   const recognize = useCallback(
     async (image: Blob) => {
       setLabelStatus("leggo");
       try {
         const r = await readLabel(image, aiVision);
-        if (r.candidati.length) {
+        if (await applyLabel(r)) return [];
+        // Un risultato incerto non sostituisce candidati già sicuri
+        if (r.candidati.length && !(r.incerti && sureRef.current)) {
           setCandidates(r.candidati);
+          setIncerti(!!r.incerti);
+          sureRef.current = !r.incerti;
           setLabelStatus("trovati");
           track("Riconoscimento etichetta");
         } else {
           setLabelStatus((s) => (s === "trovati" ? s : "nessuno"));
         }
-        return r.candidati;
+        return r.incerti ? [] : r.candidati;
       } catch (e) {
         setLabelError(e instanceof Error ? e.message : "Errore");
         setLabelStatus("errore");
         return [];
       }
     },
-    [aiVision],
+    [aiVision, applyLabel],
   );
 
   /** Mentre la fotocamera è aperta, legge l'etichetta a intervalli finché trova un prodotto. */
@@ -132,6 +166,9 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
     clearPhoto();
     setState({ kind: "scanning" });
     setCandidates([]);
+    setIncerti(false);
+    setLetto("");
+    sureRef.current = false;
     setLabelError("");
     const video = videoRef.current!;
     let active = true;
@@ -144,6 +181,20 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         });
         video.srcObject = stream;
         await video.play();
+        // Torcia, se il telefono la espone (utile in bagno o con poca luce)
+        const [track0] = stream.getVideoTracks();
+        const caps = track0?.getCapabilities?.() as { torch?: boolean } | undefined;
+        if (caps?.torch) {
+          let on = false;
+          const toggle = () => {
+            on = !on;
+            track0
+              .applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] })
+              .then(() => setTorch({ on, toggle }))
+              .catch(() => setTorch(null));
+          };
+          setTorch({ on, toggle });
+        }
         const detector = new window.BarcodeDetector({
           formats: ["ean_13", "ean_8", "upc_a", "upc_e"],
         });
@@ -151,6 +202,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           active = false;
           stream.getTracks().forEach((t) => t.stop());
           setLabelStatus("spento");
+          setTorch(null);
         };
         const loop = async () => {
           if (!active) return;
@@ -172,10 +224,21 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           const code = result ? cleanEan(result.getText()) : "";
           if (isValidEan(code)) lookup(code);
         });
+        if (controls.switchTorch) {
+          let on = false;
+          const toggle = () => {
+            on = !on;
+            controls.switchTorch!(on)
+              .then(() => setTorch({ on, toggle }))
+              .catch(() => setTorch(null));
+          };
+          setTorch({ on, toggle });
+        }
         stopRef.current = () => {
           active = false;
           controls.stop();
           setLabelStatus("spento");
+          setTorch(null);
         };
       }
       startLabelLoop(isActive);
@@ -206,7 +269,10 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       setLabelError("");
       setLabelStatus("spento");
       const list = images.slice(0, MAX_PHOTOS);
-      const found = new Map<string, Candidate>();
+      const sure = new Map<string, Candidate>();
+      const weak = new Map<string, Candidate>();
+      setLetto("");
+      setIncerti(false);
       for (const [i, file] of list.entries()) {
         const url = URL.createObjectURL(file);
         const indice = list.length > 1 ? `${i + 1} di ${list.length}` : undefined;
@@ -233,13 +299,23 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           setPhoto((p) => (p ? { ...p, fase: "etichetta" } : p));
           setLabelStatus("leggo");
           const jpeg = await photoToJpeg(bitmap);
-          const r = jpeg ? await readLabel(jpeg, aiVision) : { candidati: [] };
-          for (const c of r.candidati) {
-            const prev = found.get(c.slug);
-            if (!prev || prev.score < c.score) found.set(c.slug, c);
+          const r: LabelResult = jpeg
+            ? await readLabel(jpeg, aiVision)
+            : { letto: "", candidati: [] };
+          if (await applyLabel(r)) {
+            setPhoto((p) => (p ? { ...p, fase: "fatto" } : p));
+            return;
           }
-          if (found.size) {
-            setCandidates([...found.values()].sort((a, b) => b.score - a.score).slice(0, 6));
+          // Due elenchi: candidati sicuri e "forse"; quelli sicuri di una foto prevalgono
+          const target = r.incerti ? weak : sure;
+          for (const c of r.candidati) {
+            const prev = target.get(c.slug);
+            if (!prev || prev.score < c.score) target.set(c.slug, c);
+          }
+          const best = sure.size ? sure : weak;
+          if (best.size) {
+            setCandidates([...best.values()].sort((a, b) => b.score - a.score).slice(0, 6));
+            setIncerti(!sure.size);
             setLabelStatus("trovati");
             track("Riconoscimento etichetta");
           }
@@ -253,7 +329,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       setPhoto((p) => (p ? { ...p, fase: "fatto" } : p));
       setLabelStatus((s) => (s === "trovati" || s === "errore" ? s : "nessuno"));
     },
-    [aiVision, lookup],
+    [aiVision, applyLabel, lookup],
   );
 
   // Desktop: incolla un'immagine dagli appunti (Ctrl+V)
@@ -313,6 +389,16 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                   : "Inquadra il codice a barre o il nome"}
               </p>
             </div>
+            {torch && (
+              <button
+                type="button"
+                onClick={torch.toggle}
+                aria-pressed={torch.on}
+                className={`absolute left-3 top-3 rounded-full px-3 py-1.5 text-xs backdrop-blur ${torch.on ? "bg-white text-stone-900" : "bg-black/50 text-white"}`}
+              >
+                {torch.on ? "Torcia accesa" : "Torcia"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -392,7 +478,14 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
 
       {candidates.length > 0 && (
         <section aria-live="polite" className="card p-3">
-          <h2 className="px-2 pt-1 text-lg font-medium">È uno di questi?</h2>
+          <h2 className="px-2 pt-1 text-lg font-medium">
+            {incerti ? "Forse è uno di questi?" : "È uno di questi?"}
+          </h2>
+          {incerti && (
+            <p className="px-2 text-xs text-muted">
+              Somiglianza bassa: controlla bene, oppure prova un&apos;altra foto più vicina al nome.
+            </p>
+          )}
           <ul className="mt-2 space-y-1">
             {candidates.map((c) => (
               <li key={c.slug}>
@@ -427,14 +520,28 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         </section>
       )}
       {labelStatus === "nessuno" && candidates.length === 0 && state.kind !== "scanning" && (
-        <p className="card p-4 text-sm">
-          Non ho riconosciuto il prodotto dalla foto. Prova con il nome scritto più vicino e ben
-          illuminato, oppure{" "}
-          <Link href="/cerca" className="text-accent underline">
-            cercalo per nome
+        <div className="card p-4 text-sm">
+          <p>
+            Non ho riconosciuto il prodotto. Prova una foto più vicina al nome o al codice a barre,
+            con buona luce.
+          </p>
+          {letto.trim().length >= 3 && (
+            <p className="mt-2 text-muted">
+              Ho letto: <span className="italic">«{letto.slice(0, 80)}»</span>
+            </p>
+          )}
+          <Link
+            href={
+              letto.trim().length >= 3
+                ? `/cerca?q=${encodeURIComponent(letto.slice(0, 60))}`
+                : "/cerca"
+            }
+            className="btn-secondary mt-3"
+          >
+            <Icon name="search" />{" "}
+            {letto.trim().length >= 3 ? "Cerca questo testo" : "Cerca per nome"}
           </Link>
-          .
-        </p>
+        </div>
       )}
       {labelStatus === "errore" && (
         <p className="text-sm text-muted">Lettura etichetta: {labelError}</p>
