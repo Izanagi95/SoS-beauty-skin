@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { addProduct, type AddProductState } from "@/lib/catalog/actions";
 import { Icon } from "@/components/Icon";
+import { submitKeepingValues, useWarnBeforeLeaving } from "@/lib/ui/form";
 
 /** Ridimensiona la foto lato client (max 1600px, JPEG) per upload veloci da mobile. */
 async function compress(file: File): Promise<File> {
@@ -68,9 +69,16 @@ function PhotoInput({ name, label, error }: { name: string; label: string; error
 export function AddProductForm({ ean }: { ean: string }) {
   const [state, action, pending] = useActionState<AddProductState, FormData>(addProduct, {});
   const fe = state.fieldErrors ?? {};
+  const [dirty, setDirty] = useState(false);
+  useWarnBeforeLeaving(dirty && !pending);
+  // Se il server rifiuta, foto e testi restano: si corregge solo il campo indicato
+  const submit = submitKeepingValues((fd) => {
+    setDirty(false);
+    action(fd);
+  });
 
   return (
-    <form action={action} className="mt-6 space-y-4">
+    <form action={action} onSubmit={submit} onChange={() => setDirty(true)} className="mt-6 space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <PhotoInput name="fronte" label="Fronte" error={fe.fronte} />
         <PhotoInput name="retro" label="Retro" error={fe.retro} />

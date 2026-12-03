@@ -71,6 +71,10 @@ test("scansione: codice sconosciuto collegato a un prodotto del catalogo senza c
     await page.getByRole("button", { name: "Cerca", exact: true }).click();
     await page.getByLabel("È già nel catalogo con un altro nome?").fill("zzqx glow");
     await page.getByRole("button", { name: /Zzqx Glow Serum/ }).click();
+    // Tocco sbagliato? Si può tornare alla lista senza aver collegato niente
+    await page.getByRole("button", { name: "No, torna alla lista" }).click();
+    await page.getByRole("button", { name: /Zzqx Glow Serum/ }).click();
+    await page.getByRole("button", { name: "Sì, è questo" }).click();
     await page.waitForURL(`**/prodotto/${slug}`);
     await expect(page.getByText(`EAN ${ean}`)).toBeVisible();
   } finally {
@@ -282,6 +286,29 @@ test("recensione con scontrino → moderazione admin → pubblicata e verificata
   await adminCtx.close();
 });
 
+test("recensione: un errore non cancella il testo e la bozza sopravvive alla chiusura della pagina", async ({
+  page,
+}) => {
+  const productPath = await firstProductPath(page);
+  await login(page, `bozza-${Date.now()}@test.local`, `${productPath}/recensisci`);
+  await page.getByRole("radio", { name: "3 stelle" }).click();
+  await page.getByLabel("La tua esperienza").fill("Troppo corta");
+  await page.getByLabel("Pro (facoltativo)").fill("Profumo leggero");
+  await page.getByRole("button", { name: "Invia recensione" }).click();
+
+  // Il server rifiuta il testo corto: quello scritto resta dov'era
+  await expect(page.getByText(/almeno|caratteri/i).last()).toBeVisible();
+  await expect(page.getByLabel("La tua esperienza")).toHaveValue("Troppo corta");
+  await expect(page.getByLabel("Pro (facoltativo)")).toHaveValue("Profumo leggero");
+
+  // Pagina chiusa per errore: riaprendola si ritrova la bozza, voto compreso
+  page.on("dialog", (d) => d.accept()); // avviso "vuoi davvero uscire?"
+  await page.reload();
+  await expect(page.getByText("Abbiamo ritrovato la bozza")).toBeVisible();
+  await expect(page.getByLabel("La tua esperienza")).toHaveValue("Troppo corta");
+  await expect(page.getByRole("radio", { name: "3 stelle" })).toHaveAttribute("aria-checked", "true");
+});
+
 test("gli scontrini non sono accessibili ad altri utenti", async ({ page, request }) => {
   expect((await request.get("/api/files/scontrini/qualcosa/x.png")).status()).toBe(401);
   await login(page, `altro-${Date.now()}@test.local`);
@@ -350,7 +377,8 @@ test("privacy: export dei dati ed eliminazione dell'account", async ({ page }) =
 
   await page.getByLabel(/per confermare/).fill("ELIMINA");
   await page.getByRole("button", { name: "Elimina definitivamente" }).click();
-  await expect(page.getByText("tutti i tuoi dati sono stati eliminati")).toBeVisible();
+  // Dopo l'eliminazione la home si ricalcola (classifiche aggiornate): può volerci qualche secondo
+  await expect(page.getByText("tutti i tuoi dati sono stati eliminati")).toBeVisible({ timeout: 20_000 });
 
   // Sessione chiusa e dati non più presenti
   expect((await page.request.get("/api/account/export")).status()).toBe(401);

@@ -1,5 +1,6 @@
 "use client";
 
+import { submitKeepingValues } from "@/lib/ui/form";
 import { useActionState } from "react";
 import { sendMagicLink, type AuthState } from "@/lib/auth/actions";
 import { Icon } from "@/components/Icon";
@@ -24,7 +25,7 @@ export function LoginForm({ next, signupOpen }: { next: string; signupOpen: bool
   }
 
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onSubmit={submitKeepingValues(action)} className="space-y-3">
       <input type="hidden" name="next" value={next} />
       <label className="block">
         <span className="label">Email</span>

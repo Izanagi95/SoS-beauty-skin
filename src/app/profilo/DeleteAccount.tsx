@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { deleteAccountAction, type DeleteState } from "@/lib/account/actions";
+import { submitKeepingValues } from "@/lib/ui/form";
 
 export function DeleteAccount() {
   const [open, setOpen] = useState(false);
@@ -16,7 +17,7 @@ export function DeleteAccount() {
   }
 
   return (
-    <form action={action} className="card space-y-3 border-red-300 p-4 dark:border-red-900">
+    <form action={action} onSubmit={submitKeepingValues(action)} className="card space-y-3 border-red-300 p-4 dark:border-red-900">
       <p className="text-sm">
         Verranno eliminati per sempre il profilo, tutte le tue recensioni, gli scontrini, i punti e i badge. I
         prodotti che hai aggiunto restano nel catalogo senza il tuo nome. L&apos;operazione non si può annullare.

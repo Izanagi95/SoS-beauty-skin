@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { readDraft, submitKeepingValues, useWarnBeforeLeaving, writeDraft } from "@/lib/ui/form";
 import { submitReview, type ReviewFormState } from "@/lib/reviews/actions";
 import { Icon, StarIcon } from "@/components/Icon";
 
@@ -12,6 +13,15 @@ interface Initial {
   mesiUtilizzo?: number;
   hasReceipt: boolean;
 }
+
+interface Draft {
+  voto: number;
+  testo: string;
+  pro: string;
+  contro: string;
+  mesiUtilizzo: string;
+}
+const TEXT_FIELDS = ["testo", "pro", "contro", "mesiUtilizzo"] as const;
 
 const VOTO_LABEL = ["", "Pessimo", "Deludente", "Nella media", "Buono", "Ottimo"];
 const MIN_TESTO = 40;
@@ -45,9 +55,76 @@ export function ReviewForm({ productId, initial }: { productId: string; initial?
   const [file, setFile] = useState<string | null>(null);
   const fe = state.fieldErrors ?? {};
   const shown = hover || voto;
+  const formRef = useRef<HTMLFormElement>(null);
+  const [dirty, setDirty] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const draftKey = `bozza-recensione:${productId}`;
+  useWarnBeforeLeaving(dirty && !pending);
+
+  /** Salva la bozza sul dispositivo a ogni modifica: chiudere la pagina per errore non fa perdere niente. */
+  const saveDraft = (votoNow = voto) => {
+    const form = formRef.current;
+    if (!form) return;
+    const get = (n: string) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? "";
+    writeDraft<Draft>(draftKey, {
+      voto: votoNow,
+      testo: get("testo"),
+      pro: get("pro"),
+      contro: get("contro"),
+      mesiUtilizzo: get("mesiUtilizzo"),
+    });
+    setDirty(true);
+  };
+
+  // Bozza di una recensione nuova lasciata a metà: la si ritrova com'era
+  useEffect(() => {
+    if (initial) return;
+    const d = readDraft<Draft>(draftKey);
+    const form = formRef.current;
+    if (!d || !form) return;
+    for (const n of TEXT_FIELDS) {
+      const el = form.elements.namedItem(n) as HTMLInputElement | null;
+      if (el && d[n]) el.value = d[n];
+    }
+    // localStorage esiste solo nel browser: il ripristino va fatto dopo l'idratazione
+    setVoto(d.voto);
+    setLen(d.testo.trim().length);
+    setRestored(true);
+  }, [draftKey, initial]);
+
+  // Il server ha rifiutato l'invio: la bozza torna salvata finché non va a buon fine
+  useEffect(() => {
+    if (state.error || state.fieldErrors) saveDraft();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  const submit = submitKeepingValues((fd) => {
+    writeDraft(draftKey, null); // inviata: se il server rifiuta, la bozza viene risalvata qui sopra
+    setDirty(false);
+    action(fd);
+  });
 
   return (
-    <form action={action} className="mt-6 space-y-4">
+    <form ref={formRef} action={action} onSubmit={submit} onInput={() => saveDraft()} className="mt-6 space-y-4">
+      {restored && (
+        <p role="status" className="flex items-center justify-between gap-3 rounded-xl bg-accent-soft p-3 text-sm text-accent">
+          Abbiamo ritrovato la bozza che avevi iniziato.
+          <button
+            type="button"
+            className="shrink-0 underline"
+            onClick={() => {
+              writeDraft(draftKey, null);
+              formRef.current?.reset();
+              setVoto(0);
+              setLen(0);
+              setRestored(false);
+              setDirty(false);
+            }}
+          >
+            Ricomincia
+          </button>
+        </p>
+      )}
       <input type="hidden" name="productId" value={productId} />
 
       <Step n={1} title="Il tuo voto">
@@ -63,7 +140,10 @@ export function ReviewForm({ productId, initial }: { productId: string; initial?
                   role="radio"
                   aria-checked={voto === n}
                   aria-label={`${n} stelle`}
-                  onClick={() => setVoto(n)}
+                  onClick={() => {
+                    setVoto(n);
+                    saveDraft(n);
+                  }}
                   onMouseEnter={() => setHover(n)}
                   className="rounded-lg p-0.5 transition-transform hover:scale-110"
                 >
@@ -162,6 +242,9 @@ export function ReviewForm({ productId, initial }: { productId: string; initial?
           Lo vedono solo i moderatori e viene cancellato dopo la verifica.
         </p>
         <FieldError msg={fe.scontrino} />
+        {file && (state.error || state.fieldErrors) && !fe.scontrino && (
+          <p className="mt-1.5 text-xs text-muted">Lo scontrino scelto è ancora allegato.</p>
+        )}
       </Step>
 
       {state.error && (

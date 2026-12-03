@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { linkBarcode } from "@/lib/catalog/actions";
-import { Icon } from "@/components/Icon";
 
 interface Hit {
   slug: string;
@@ -23,6 +22,8 @@ export function LinkBarcode({ ean }: { ean: string }) {
   const [hits, setHits] = useState<Hit[]>([]);
   const [error, setError] = useState<{ text: string; login?: boolean } | null>(null);
   const [pending, start] = useTransition();
+  /** Prodotto toccato: il collegamento vale per tutti, quindi si chiede conferma prima di farlo */
+  const [chosen, setChosen] = useState<Hit | null>(null);
 
   useEffect(() => {
     if (q.trim().length < 3) return;
@@ -46,7 +47,10 @@ export function LinkBarcode({ ean }: { ean: string }) {
       setError(null);
       const r = await linkBarcode(ean, slug);
       if (r.ok) router.push(`/prodotto/${r.slug}`);
-      else setError({ text: r.error, login: r.login });
+      else {
+        setError({ text: r.error, login: r.login });
+        setChosen(null);
+      }
     });
 
   return (
@@ -69,14 +73,34 @@ export function LinkBarcode({ ean }: { ean: string }) {
         className="input mt-2 w-full"
         autoComplete="off"
       />
-      {q.trim().length >= 3 && hits.length > 0 && (
+      {chosen && (
+        <div role="dialog" aria-label="Conferma collegamento" className="card mt-3 space-y-3 border-accent/40 p-4">
+          <p className="text-sm">
+            Collegare il codice <strong className="font-mono">{ean}</strong> a{" "}
+            <strong>
+              {chosen.brand ? `${chosen.brand.replace(/-/g, " ")} · ` : ""}
+              {chosen.nome}
+            </strong>
+            ? Controlla che sia proprio la stessa confezione: la prossima scansione porterà tutti qui.
+          </p>
+          <div className="flex gap-2">
+            <button type="button" disabled={pending} onClick={() => choose(chosen.slug)} className="btn-primary">
+              {pending ? "Collego…" : "Sì, è questo"}
+            </button>
+            <button type="button" disabled={pending} onClick={() => setChosen(null)} className="btn-secondary">
+              No, torna alla lista
+            </button>
+          </div>
+        </div>
+      )}
+      {!chosen && q.trim().length >= 3 && hits.length > 0 && (
         <ul className="mt-2 space-y-1">
           {hits.map((h) => (
             <li key={h.slug}>
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => choose(h.slug)}
+                onClick={() => setChosen(h)}
                 className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-background disabled:opacity-60"
               >
                 {h.immagineUrl ? (
@@ -111,11 +135,6 @@ export function LinkBarcode({ ean }: { ean: string }) {
               Accedi
             </Link>
           )}
-        </p>
-      )}
-      {pending && (
-        <p className="mt-2 flex items-center gap-2 text-xs text-muted">
-          <Icon name="clock" /> Collego il codice…
         </p>
       )}
     </div>
