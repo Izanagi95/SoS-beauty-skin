@@ -1,6 +1,6 @@
 import { StarIcon } from "./Icon";
 
-const SIZES: Record<string, string> = { "text-sm": "h-3.5 w-3.5", "text-base": "h-4 w-4", "text-xl": "h-5 w-5" };
+const SIZES: Record<string, string> = { "text-sm": "h-3.5 w-3.5", "text-base": "h-4 w-4", "text-lg": "h-[18px] w-[18px]","text-xl": "h-5 w-5" };
 
 export function Stars({ value, size = "text-base" }: { value: number; size?: string }) {
   const rounded = Math.round(value * 2) / 2;

@@ -57,7 +57,18 @@ const PATHS = {
       <path d="m5.6 5.6 12.8 12.8" />
     </>
   ),
-  arrowLeft:<path d="M19 12H5M12 19l-7-7 7-7" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  alert: (
+    <>
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      <path d="M12 9v4M12 17h.01" />
+    </>
+  ),
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  pen: <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />,
+  sliders: <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4" />,
+  arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7" />,
   arrowRight: <path d="M5 12h14M12 5l7 7-7 7" />,
 } as const;
 

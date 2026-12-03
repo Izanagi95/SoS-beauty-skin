@@ -44,61 +44,79 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
   const hasNext = results.length > PAGE_SIZE;
   const shown = results.slice(0, PAGE_SIZE);
 
-  const pageHref = (n: number) => {
+  /** Link che cambia un solo parametro, mantenendo gli altri e tornando a pagina 1. */
+  const withParam = (key: string, value: string | null, keepPage = false) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && k !== "pagina") p.set(k, v);
-    if (n > 1) p.set("pagina", String(n));
-    return `/cerca?${p}`;
+    for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && (keepPage || k !== "pagina")) p.set(k, v);
+    if (value == null) p.delete(key);
+    else p.set(key, value);
+    const s = p.toString();
+    return s ? `/cerca?${s}` : "/cerca";
   };
+  const pageHref = (n: number) => withParam("pagina", n > 1 ? String(n) : null);
+  const activeFilters = (validPelle ? 1 : 0) + (senzaProfumo ? 1 : 0) + (maxPrezzo ? 1 : 0) + (sort ? 1 : 0);
+
+  const chip = (active: boolean) =>
+    `shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
+      active ? "border-accent bg-accent text-white dark:text-stone-950" : "border-border bg-surface hover:border-accent/50"
+    }`;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6">
-      <h1 className="sr-only">Cerca prodotti</h1>
-      <SearchBox defaultValue={q} autoFocus={!q && !validPelle} />
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:py-10">
+      <h1 className="text-3xl font-medium sm:text-4xl">{q ? <>Risultati per &ldquo;{q}&rdquo;</> : "Cerca"}</h1>
+      <div className="mt-4">
+        <SearchBox defaultValue={q} autoFocus={!q && !validPelle} />
+      </div>
 
-      <form method="get" className="mt-4 flex flex-wrap items-end gap-3 text-sm">
-        {q && <input type="hidden" name="q" value={q} />}
-        <label>
-          <span className="label">Tipo di pelle</span>
-          <select name="pelle" defaultValue={validPelle ?? ""} className="input !py-2">
-            <option value="">Tutti</option>
-            {Object.entries(SKIN_TYPES).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="label">Prezzo massimo (€)</span>
-          <input
-            name="maxPrezzo"
-            type="number"
-            min={1}
-            step={1}
-            defaultValue={maxPrezzo}
-            className="input !w-28 !py-2"
-          />
-        </label>
-        <label>
-          <span className="label">Ordina per</span>
-          <select name="ordina" defaultValue={sort ?? ""} className="input !py-2">
-            <option value="">{q ? SORTS.rilevanza : SORTS.voto}</option>
-            {Object.entries(SORTS)
-              .filter(([id]) => q || id !== "rilevanza")
-              .map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 pb-2.5">
-          <input type="checkbox" name="senzaProfumo" value="1" defaultChecked={senzaProfumo} className="h-4 w-4" />
-          Senza profumo
-        </label>
-        <button className="btn-secondary">Applica</button>
-      </form>
+      {/* Filtri rapidi: un tocco, senza moduli */}
+      <nav aria-label="Tipo di pelle" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <Link href={withParam("pelle", null)} className={chip(!validPelle)} aria-current={!validPelle ? "true" : undefined}>
+          Tutte le pelli
+        </Link>
+        {Object.entries(SKIN_TYPES).map(([id, label]) => (
+          <Link
+            key={id}
+            href={withParam("pelle", validPelle === id ? null : id)}
+            className={chip(validPelle === id)}
+            aria-current={validPelle === id ? "true" : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      <details className="group mt-3" open={activeFilters > (validPelle ? 1 : 0)}>
+        <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full px-1 py-1 text-sm font-medium text-muted hover:text-foreground">
+          <Icon name="sliders" /> Altri filtri e ordinamento
+          <Icon name="chevronDown" className="h-4 w-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <form method="get" className="card mt-2 grid gap-4 p-4 text-sm sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+          {q && <input type="hidden" name="q" value={q} />}
+          {validPelle && <input type="hidden" name="pelle" value={validPelle} />}
+          <label>
+            <span className="label">Ordina per</span>
+            <select name="ordina" defaultValue={sort ?? ""} className="input !py-2">
+              <option value="">{q ? SORTS.rilevanza : SORTS.voto}</option>
+              {Object.entries(SORTS)
+                .filter(([id]) => q || id !== "rilevanza")
+                .map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            <span className="label">Prezzo massimo (€)</span>
+            <input name="maxPrezzo" type="number" min={1} step={1} defaultValue={maxPrezzo} className="input !py-2 sm:!w-32" />
+          </label>
+          <label className="flex items-center gap-2 sm:pb-2.5">
+            <input type="checkbox" name="senzaProfumo" value="1" defaultChecked={senzaProfumo} className="h-4 w-4 accent-[var(--accent)]" />
+            Senza profumo
+          </label>
+          <button className="btn-primary">Applica</button>
+        </form>
+      </details>
 
       <p className="mt-6 text-sm text-muted">
         {shown.length === 0
@@ -106,13 +124,23 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
           : `${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + shown.length} risultati`}
       </p>
 
-      {shown.length === 0 && q && (
-        <div className="card mt-3 p-4 text-sm">
-          Non trovi il prodotto?{" "}
-          <Link href="/aggiungi" className="font-medium text-accent underline">
-            Aggiungilo con due foto
-          </Link>
-          .
+      {shown.length === 0 && (
+        <div className="card mt-3 flex flex-col items-center p-8 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <Icon name="search" className="h-5 w-5" />
+          </span>
+          <p className="mt-3 font-medium">Nessun risultato</p>
+          <p className="mt-1 max-w-sm text-sm text-muted">
+            Prova con meno parole o solo con il brand. Puoi anche inquadrare la confezione con la fotocamera.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link href="/scansiona" className="btn-secondary">
+              <Icon name="scan" /> Scansiona
+            </Link>
+            <Link href="/aggiungi" className="btn-primary">
+              Aggiungi il prodotto
+            </Link>
+          </div>
         </div>
       )}
 
@@ -123,7 +151,7 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
       </div>
 
       {(page > 1 || hasNext) && (
-        <nav className="mt-6 flex justify-between" aria-label="Pagine">
+        <nav className="mt-8 flex items-center justify-between" aria-label="Pagine">
           {page > 1 ? (
             <Link className="btn-secondary" href={pageHref(page - 1)}>
               <Icon name="arrowLeft" /> Precedenti
@@ -131,10 +159,13 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
           ) : (
             <span />
           )}
-          {hasNext && (
+          <span className="text-sm text-muted">Pagina {page}</span>
+          {hasNext ? (
             <Link className="btn-secondary" href={pageHref(page + 1)}>
               Successivi <Icon name="arrowRight" />
             </Link>
+          ) : (
+            <span />
           )}
         </nav>
       )}

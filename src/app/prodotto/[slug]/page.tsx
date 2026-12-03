@@ -42,20 +42,26 @@ export async function generateMetadata(props: PageProps<"/prodotto/[slug]">): Pr
   };
 }
 
-function PointList({ title, points, tone }: { title: string; points: SummaryPoint[]; tone: "pro" | "contro" | "difetti" }) {
-  const color = tone === "pro" ? "text-accent" : tone === "contro" ? "text-red-600 dark:text-red-400" : "text-warn";
+const TONES = {
+  pro: { color: "text-ok", bg: "bg-ok-soft", icon: "plus" },
+  contro: { color: "text-accent", bg: "bg-accent-soft", icon: "minus" },
+  difetti: { color: "text-warn", bg: "bg-warn-soft", icon: "alert" },
+} as const;
+
+function PointList({ title, points, tone }: { title: string; points: SummaryPoint[]; tone: keyof typeof TONES }) {
+  const t = TONES[tone];
   return (
     <div>
-      <h3 className={`mb-2 text-sm font-semibold ${color}`}>{title}</h3>
+      <h3 className={`mb-3 text-xs font-semibold uppercase tracking-[0.12em] ${t.color}`}>{title}</h3>
       {points.length ? (
-        <ul className="space-y-1.5 text-sm">
+        <ul className="space-y-2.5 text-sm">
           {points.map((p) => (
-            <li key={p.testo} className="flex gap-2">
-              <span aria-hidden className={color}>
-                {tone === "pro" ? "+" : "−"}
+            <li key={p.testo} className="flex gap-2.5">
+              <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${t.bg} ${t.color}`}>
+                <Icon name={t.icon} className="h-3 w-3" />
               </span>
               <span>
-                {p.testo} <span className="text-muted">({p.n})</span>
+                {p.testo} <span className="text-muted">· {p.n}</span>
               </span>
             </li>
           ))}
@@ -67,6 +73,14 @@ function PointList({ title, points, tone }: { title: string; points: SummaryPoin
   );
 }
 
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) {
   const { slug } = await props.params;
   const data = await getProductBySlug(slug);
@@ -74,6 +88,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
   const { product, reviews, stats, summary, counterfeitWarning } = data;
   const nome = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
   const voto = stats.votoReale ?? stats.votoMedio;
+  const reviewHref = `/prodotto/${product.slug}/recensisci`;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -89,41 +104,29 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
   };
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-6">
+    <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
-      <section className="flex flex-col gap-5 sm:flex-row">
-        <ProductImage src={product.immagineUrl} alt={nome} size={180} priority className="self-center sm:self-start" />
-        <div className="flex-1">
+      <section className="grid gap-6 sm:grid-cols-[280px_1fr] sm:gap-10">
+        <div className="card flex items-center justify-center bg-white p-6">
+          <ProductImage src={product.immagineUrl} alt={nome} size={220} priority />
+        </div>
+        <div className="flex flex-col">
           {product.brand && (
-            <Link href={`/brand/${product.brand.slug}`} className="text-sm font-medium uppercase tracking-wide text-muted hover:underline">
-              {product.brand.nome}
+            <Link href={`/brand/${product.brand.slug}`} className="eyebrow w-fit hover:text-accent">
+              {product.brand.nome.replace(/-/g, " ")}
             </Link>
           )}
-          <h1 className="text-2xl font-semibold leading-tight">{product.nome}</h1>
-
-          <div className="mt-3">
-            {voto != null ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Stars value={voto} size="text-xl" />
-                <span className="text-lg font-semibold">{voto.toFixed(1)}</span>
-                <span className="text-sm text-muted">
-                  {stats.votoReale != null
-                    ? `voto reale da ${stats.verified} acquisti verificati · ${stats.total} recensioni totali`
-                    : `${stats.total} recensioni · ${stats.verified} verificate`}
-                </span>
-              </div>
-            ) : (
-              <p className="text-sm text-muted">Ancora nessuna recensione approvata.</p>
-            )}
-          </div>
+          <h1 className="mt-2 text-3xl leading-tight font-medium sm:text-4xl">{product.nome}</h1>
 
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
             {product.categoria && (
-              <span className="rounded-full bg-border/60 px-2.5 py-1">{CATEGORY_LABELS[product.categoria] ?? product.categoria}</span>
+              <span className="rounded-full border border-border px-2.5 py-1 text-muted">
+                {CATEGORY_LABELS[product.categoria] ?? product.categoria}
+              </span>
             )}
             {product.tags.map((t) => (
               <Link key={t} href={`/cerca?pelle=${t}`} className="rounded-full bg-accent-soft px-2.5 py-1 text-accent">
@@ -135,72 +138,185 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             )}
           </div>
 
+          <div className="card mt-5 p-4">
+            {voto != null ? (
+              <div className="flex items-center gap-4">
+                <span className="font-display text-5xl leading-none">{voto.toFixed(1)}</span>
+                <div>
+                  <Stars value={voto} size="text-lg" />
+                  <p className="mt-1 text-sm text-muted">
+                    {stats.votoReale != null ? (
+                      <>
+                        <span className="font-medium text-ok">{stats.verified} acquisti verificati</span> ·{" "}
+                        {stats.total} recensioni
+                      </>
+                    ) : (
+                      `${stats.total} recensioni · ${stats.verified} verificate`
+                    )}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">
+                Ancora nessuna recensione. Se l&apos;hai usato, la tua sarà la prima.
+              </p>
+            )}
+          </div>
+
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={`/prodotto/${product.slug}/recensisci`} className="btn-primary">
-              Scrivi una recensione
+            <Link href={reviewHref} className="btn-primary flex-1 sm:flex-none">
+              <Icon name="pen" /> Scrivi una recensione
             </Link>
-            <ShareButton title={nome} text={summary?.pro[0] ? `Pro: ${summary.pro[0].testo}` : "Recensioni reali su SoS Beauty Skin"} />
+            <ShareButton
+              title={nome}
+              text={summary?.pro[0] ? `Pro: ${summary.pro[0].testo}` : "Recensioni reali su SoS Beauty Skin"}
+            />
           </div>
         </div>
       </section>
 
       {counterfeitWarning && (
-        <div role="alert" className="mt-6 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm">
-          <strong className="text-warn">Attenzione: </strong>
-          alcune recensioni recenti segnalano prodotti non originali o confezioni diverse. Acquista solo dal sito
-          ufficiale del brand o da negozi autorizzati.
+        <div role="alert" className="mt-8 flex gap-3 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm">
+          <Icon name="alert" className="mt-0.5 h-5 w-5 text-warn" />
+          <p>
+            <strong className="text-warn">Attenzione: </strong>
+            alcune recensioni recenti segnalano prodotti non originali o confezioni diverse. Acquista solo dal sito
+            ufficiale del brand o da negozi autorizzati.
+          </p>
         </div>
       )}
 
-      <section aria-labelledby="riassunto" className="card mt-6 p-5">
-        <h2 id="riassunto" className="text-lg font-semibold">
+      <section aria-labelledby="riassunto" className="card mt-10 p-5 sm:p-6">
+        <h2 id="riassunto" className="text-2xl font-medium">
           In sintesi
         </h2>
         {summary ? (
           <>
-            <div className="mt-4 grid gap-5 sm:grid-cols-3">
+            <div className="mt-5 grid gap-6 sm:grid-cols-3">
               <PointList title="Pro" points={summary.pro} tone="pro" />
               <PointList title="Contro" points={summary.contro} tone="contro" />
               <PointList title="Difetti dopo mesi d'uso" points={summary.difetti} tone="difetti" />
             </div>
-            <p className="mt-4 text-xs text-muted">
-              Riassunto generato dall&apos;IA a partire da {summary.nRecensioni} recensioni approvate. Tra parentesi il
-              numero di recensioni che riportano ogni punto.
+            <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
+              Riassunto generato dall&apos;IA da {summary.nRecensioni} recensioni approvate. Il numero indica quante
+              recensioni riportano ogni punto.
             </p>
           </>
         ) : stats.total >= MIN_REVIEWS_FOR_SUMMARY ? (
           <p className="mt-2 text-sm text-muted">Il riassunto delle {stats.total} recensioni è in preparazione.</p>
         ) : (
           <p className="mt-2 text-sm text-muted">
-            Servono almeno {MIN_REVIEWS_FOR_SUMMARY} recensioni approvate per un riassunto affidabile (ora:{" "}
-            {stats.total}). Non generiamo mai schede senza recensioni reali.
+            Il riassunto compare dopo {MIN_REVIEWS_FOR_SUMMARY} recensioni approvate (ora {stats.total}). Non
+            generiamo mai schede senza recensioni reali.
           </p>
         )}
       </section>
 
-      <section aria-labelledby="negozi" className="mt-6">
-        <h2 id="negozi" className="mb-3 text-lg font-semibold">
+      <section aria-labelledby="recensioni" className="mt-10">
+        <div className="flex items-end justify-between gap-4">
+          <h2 id="recensioni" className="text-2xl font-medium">
+            Recensioni <span className="text-muted">({stats.total})</span>
+          </h2>
+          {reviews.length > 0 && (
+            <Link href={reviewHref} className="text-sm text-accent">
+              Scrivi la tua
+            </Link>
+          )}
+        </div>
+        {reviews.length === 0 && (
+          <div className="card mt-4 flex flex-col items-center p-8 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <Icon name="pen" className="h-5 w-5" />
+            </span>
+            <p className="mt-3 font-medium">Nessuna recensione ancora</p>
+            <p className="mt-1 max-w-sm text-sm text-muted">
+              Racconta com&apos;è andata dopo qualche settimana d&apos;uso: con lo scontrino la recensione diventa
+              verificata.
+            </p>
+            <Link href={reviewHref} className="btn-primary mt-4">
+              Scrivi la prima
+            </Link>
+          </div>
+        )}
+        <ul className="mt-4 space-y-3">
+          {reviews.map((r) => {
+            const autore = r.user.nome ?? "Utente";
+            return (
+              <li key={r.id} className="card p-5">
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
+                  >
+                    {initials(autore)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{autore}</p>
+                    <p className="text-xs text-muted">
+                      {r.creatoIl.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}
+                      {r.mesiUtilizzo != null && ` · usato per ${r.mesiUtilizzo} mesi`}
+                    </p>
+                  </div>
+                  <Stars value={r.voto} size="text-sm" />
+                </div>
+                {r.verificata && (
+                  <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-medium text-ok">
+                    <Icon name="verified" className="h-3.5 w-3.5" />
+                    Acquisto verificato
+                  </span>
+                )}
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{r.testo}</p>
+                {(r.pro || r.contro) && (
+                  <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                    {r.pro && (
+                      <div className="rounded-xl bg-ok-soft/60 p-3">
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-ok">Pro</dt>
+                        <dd className="mt-1">{r.pro}</dd>
+                      </div>
+                    )}
+                    {r.contro && (
+                      <div className="rounded-xl bg-accent-soft/60 p-3">
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-accent">Contro</dt>
+                        <dd className="mt-1">{r.contro}</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+                {r.user.badge.length > 0 && (
+                  <p className="mt-3 text-xs text-muted">{r.user.badge.map(badgeName).join(" · ")}</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section aria-labelledby="negozi" className="mt-10">
+        <h2 id="negozi" className="text-2xl font-medium">
           Dove comprarlo
         </h2>
         {product.offers.length > 0 && (
-          <ul className="mb-3 space-y-2">
+          <ul className="mt-4 space-y-2">
             {product.offers.map((o) => (
               <li key={o.id}>
                 <a
                   href={`/vai/${product.id}?offerta=${o.id}`}
                   rel="sponsored nofollow noopener"
                   target="_blank"
-                  className="card flex items-center justify-between p-3 hover:shadow-md"
+                  className="card flex items-center justify-between p-4 transition-shadow hover:shadow-md"
                 >
                   <span className="font-medium">{o.negozio}</span>
-                  <span>{o.prezzo != null ? `${Number(o.prezzo).toFixed(2)} €` : "Vedi prezzo"} <Icon name="arrowRight" className="ml-1 h-4 w-4 align-[-3px]" /></span>
+                  <span className="flex items-center gap-1 font-medium">
+                    {o.prezzo != null ? `${Number(o.prezzo).toFixed(2)} €` : "Vedi prezzo"}
+                    <Icon name="arrowRight" className="h-4 w-4 text-muted" />
+                  </span>
                 </a>
               </li>
             ))}
           </ul>
         )}
-        <p className="mb-2 text-sm text-muted">Cerca nei negozi ufficiali e nelle catene certificate:</p>
-        <div className="flex flex-wrap gap-2">
+        <p className="mt-4 mb-3 text-sm text-muted">Cerca nei negozi ufficiali e nelle catene certificate:</p>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {STORES.map((s) => (
             <a
               key={s.id}
@@ -213,73 +329,21 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             </a>
           ))}
           {product.brand?.sitoUfficiale && (
-            <a href={product.brand.sitoUfficiale} rel="noopener" target="_blank" className="btn-secondary">
+            <a href={product.brand.sitoUfficiale} rel="noopener" target="_blank" className="btn-secondary col-span-2">
               Sito ufficiale {product.brand.nome}
             </a>
           )}
         </div>
       </section>
 
-      <section aria-labelledby="recensioni" className="mt-8">
-        <h2 id="recensioni" className="mb-3 text-lg font-semibold">
-          Recensioni ({stats.total})
-        </h2>
-        {reviews.length === 0 && (
-          <p className="text-sm text-muted">
-            Nessuna recensione ancora.{" "}
-            <Link href={`/prodotto/${product.slug}/recensisci`} className="text-accent underline">
-              Scrivi la prima
-            </Link>
-            .
-          </p>
-        )}
-        <ul className="space-y-3">
-          {reviews.map((r) => (
-            <li key={r.id} className="card p-4">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Stars value={r.voto} size="text-sm" />
-                <span className="font-medium">{r.user.nome ?? "Utente"}</span>
-                {r.verificata && (
-                  <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">
-                    <Icon name="verified" className="mr-1 h-3.5 w-3.5 align-[-2px]" />
-                    Acquisto verificato
-                  </span>
-                )}
-                {r.mesiUtilizzo != null && <span className="text-muted">· usato per {r.mesiUtilizzo} mesi</span>}
-                <span className="ml-auto text-xs text-muted">{r.creatoIl.toLocaleDateString("it-IT")}</span>
-              </div>
-              <p className="mt-2 whitespace-pre-line text-sm">{r.testo}</p>
-              {(r.pro || r.contro) && (
-                <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-                  {r.pro && (
-                    <div>
-                      <dt className="inline font-medium text-accent">Pro: </dt>
-                      <dd className="inline">{r.pro}</dd>
-                    </div>
-                  )}
-                  {r.contro && (
-                    <div>
-                      <dt className="inline font-medium text-red-600 dark:text-red-400">Contro: </dt>
-                      <dd className="inline">{r.contro}</dd>
-                    </div>
-                  )}
-                </dl>
-              )}
-              {r.user.badge.length > 0 && (
-                <p className="mt-2 text-xs text-muted">{r.user.badge.map(badgeName).join(" · ")}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
       {product.ingredienti && (
-        <section aria-labelledby="ingredienti" className="mt-8">
-          <h2 id="ingredienti" className="mb-2 text-lg font-semibold">
-            Ingredienti
-          </h2>
-          <p className="text-sm leading-relaxed text-muted">{product.ingredienti}</p>
-        </section>
+        <details className="card group mt-10 p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between">
+            <h2 className="text-2xl font-medium">Ingredienti</h2>
+            <Icon name="chevronDown" className="h-5 w-5 text-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <p className="mt-4 text-sm leading-relaxed text-muted">{product.ingredienti}</p>
+        </details>
       )}
 
       {product.ean && <p className="mt-8 text-xs text-muted">EAN {product.ean}</p>}

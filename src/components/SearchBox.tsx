@@ -24,9 +24,12 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const abortRef = useRef<AbortController | null>(null);
+  // I suggerimenti compaiono solo quando l'utente scrive, non per il testo già presente
+  const typedRef = useRef(false);
 
   useEffect(() => {
     const query = q.trim();
+    if (!typedRef.current) return;
     if (query.length < MIN) {
       abortRef.current?.abort();
       return;
@@ -84,9 +87,12 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
         name="q"
         value={q}
         autoFocus={autoFocus}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => {
+          typedRef.current = true;
+          setQ(e.target.value);
+        }}
         onKeyDown={onKeyDown}
-        onFocus={() => setOpen(true)}
+        onFocus={() => typedRef.current && setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Prodotto o brand"
         className="input !py-3 pr-24"
@@ -133,15 +139,17 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{s.nome}</span>
-                <span className="block truncate text-xs text-muted">
-                  {s.brand ?? "—"}
-                  {s.votoMedio != null && (
-                    <>
-                      {" · "}
-                      <StarIcon className="h-3 w-3 align-[-1px]" /> {s.votoMedio.toFixed(1)}
-                    </>
-                  )}
-                </span>
+                {(s.brand || s.votoMedio != null) && (
+                  <span className="block truncate text-xs uppercase tracking-wide text-muted">
+                    {s.brand?.replace(/-/g, " ")}
+                    {s.brand && s.votoMedio != null && " · "}
+                    {s.votoMedio != null && (
+                      <>
+                        <StarIcon className="h-3 w-3 align-[-1px]" /> {s.votoMedio.toFixed(1)}
+                      </>
+                    )}
+                  </span>
+                )}
               </span>
             </li>
           ))}

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Icon } from "./Icon";
 
 export function ProductImage({
   src,
@@ -17,10 +18,10 @@ export function ProductImage({
     return (
       <div
         style={{ width: size, height: size }}
-        className={`flex shrink-0 items-center justify-center rounded-xl bg-border/60 text-xs text-muted ${className}`}
+        className={`flex shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent/40 ${className}`}
         aria-hidden
       >
-        Nessuna foto
+        <Icon name="camera" className="h-1/3 w-1/3" />
       </div>
     );
   }
