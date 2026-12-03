@@ -28,15 +28,15 @@ export default async function LoginPage(props: PageProps<"/accedi">) {
   if (await getCurrentUser()) redirect(next);
 
   return (
-    <main className="mx-auto w-full max-w-sm px-4 py-10 sm:py-16">
+    <main className="mx-auto w-full max-w-sm px-4 py-5 sm:py-16">
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon.svg" alt="" width={56} height={56} className="mx-auto h-14 w-14 rounded-2xl shadow-lg shadow-accent/20" />
-        <h1 className="mt-5 text-3xl font-medium">Accedi o registrati</h1>
+        <img src="/icon.svg" alt="" width={56} height={56} className="mx-auto h-11 w-11 rounded-2xl shadow-lg shadow-accent/20 sm:h-14 sm:w-14" />
+        <h1 className="mt-3 text-2xl font-medium sm:mt-5 sm:text-3xl">Accedi o registrati</h1>
         <p className="mt-2 text-sm text-muted">Un solo passaggio, niente password da ricordare.</p>
       </div>
 
-      <div className="card mt-8 p-5">
+      <div className="card mt-5 p-5 sm:mt-8">
         {features.devAuth && (
           <p className="mb-4 rounded-xl bg-warn-soft p-3 text-xs text-warn">
             Modalità sviluppo: Supabase non è configurato, basta un&apos;email qualsiasi. Gli indirizzi in

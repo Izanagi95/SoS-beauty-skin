@@ -361,7 +361,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
   return (
     <div className="mt-5 space-y-4">
       <div
-        className={`relative aspect-[4/3] max-h-[42dvh] w-full overflow-hidden rounded-3xl bg-stone-950 dark:bg-black dark:ring-1 dark:ring-border ${dragging ? "ring-4 ring-accent" : ""}`}
+        className={`relative aspect-[4/3] max-h-[34dvh] w-full overflow-hidden rounded-3xl bg-stone-950 dark:bg-black dark:ring-1 dark:ring-border ${dragging ? "ring-4 ring-accent" : ""}`}
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -470,7 +470,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
               </p>
             ) : (
               <>
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-white">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-white [@media(max-height:760px)]:hidden">
                   <Icon name="scan" className="h-7 w-7" />
                 </span>
                 <p className="max-w-60 text-sm text-white/70">
@@ -585,7 +585,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <label className="btn-secondary cursor-pointer !py-3">
+        <label className="btn-secondary cursor-pointer !py-2.5 sm:!py-3">
           <Icon name="camera" /> Scatta foto
           <input
             type="file"
@@ -598,7 +598,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
             }}
           />
         </label>
-        <label className="btn-secondary cursor-pointer !py-3">
+        <label className="btn-secondary cursor-pointer !py-2.5 sm:!py-3">
           <Icon name="image" /> Dalla galleria
           <input
             type="file"
