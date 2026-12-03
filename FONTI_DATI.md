@@ -57,7 +57,7 @@ Molte marche coreane hanno un negozio Shopify, e Shopify pubblica il catalogo in
   | SK-II | [sk-ii.com](https://sk-ii.com) | JP | 17 |
   | FANCL | [fancl.com](https://fancl.com) | JP | 22 |
 
-  \*\* Conteggio del 3 dicembre 2026, dopo i filtri: 1307 prodotti da 29 marche (25 coreane, 4 giapponesi). Cambia a ogni import, perché i cataloghi delle marche cambiano.
+  \* Conteggio del 3 dicembre 2026, dopo i filtri: 1307 prodotti da 29 marche (25 coreane, 4 giapponesi). Cambia a ogni import, perché i cataloghi delle marche cambiano.
 - **Normalizzazione:** `src/lib/catalog/shopify.ts`.
   - Scarta set, duo, kit, omaggi, campioncini, accessori, merchandising e trucco.
   - Pulisce i titoli dalle promozioni (`[BOGO]`, `TOP 4 |`, `(+ Free Gift)`), dalle emoji, dai formati (`50ml`, `3.38 fl.oz.`), dalle tonalità (`No. 17`) e dai suffissi regionali (`- EU`).
