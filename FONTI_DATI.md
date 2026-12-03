@@ -38,11 +38,26 @@ Molte marche coreane hanno un negozio Shopify, e Shopify pubblica il catalogo in
   | AXIS-Y | [axis-y.com](https://axis-y.com) | KR | 29 |
   | Medicube | [medicube.us](https://medicube.us) | KR | 90 |
   | TIRTIR | [tirtir.us](https://tirtir.us) | KR | 48 |
+  | Round Lab | [roundlab.com](https://roundlab.com) | KR | 75 |
+  | Manyo | [manyo.us](https://manyo.us) | KR | 24 |
+  | d'Alba | [dalba.com](https://dalba.com) | KR | 26 |
+  | Dear, Klairs | [klairs.com](https://klairs.com) | KR | 63 |
+  | Missha | [misshaus.com](https://misshaus.com) | KR | 69 |
+  | Neogen | [neogenlab.us](https://neogenlab.us) | KR | 100 |
+  | heimish | [heimish.us](https://heimish.us) | KR | 35 |
+  | Medi-Peel | [medipeel.us](https://medipeel.us) | KR | 18 |
+  | celimax | [celimax.us](https://celimax.us) | KR | 30 |
+  | Thank You Farmer | [thankyoufarmer.us](https://thankyoufarmer.us) | KR | 28 |
+  | Jumiso | [jumiso.us](https://jumiso.us) | KR | 19 |
+  | Tocobo | [tocobo.us](https://tocobo.us) | KR | 15 |
+  | Mediheal | [mediheal.com](https://mediheal.com) | KR | 70 |
+  | numbuzin | [numbuzinus.com](https://numbuzinus.com) | KR | 32 |
   | DHC | [www.dhccare.com](https://www.dhccare.com) | JP | 70 |
   | Hada Labo Tokyo | [hadalabotokyo.com](https://hadalabotokyo.com) | JP | 12 |
   | SK-II | [sk-ii.com](https://sk-ii.com) | JP | 17 |
+  | FANCL | [fancl.com](https://fancl.com) | JP | 22 |
 
-  \* Conteggio del 3 dicembre 2026, dopo i filtri. Cambia a ogni import, perché i cataloghi delle marche cambiano.
+  \*\* Conteggio del 3 dicembre 2026, dopo i filtri: 1307 prodotti da 29 marche (25 coreane, 4 giapponesi). Cambia a ogni import, perché i cataloghi delle marche cambiano.
 - **Normalizzazione:** `src/lib/catalog/shopify.ts`.
   - Scarta set, duo, kit, omaggi, campioncini, accessori, merchandising e trucco.
   - Pulisce i titoli dalle promozioni (`[BOGO]`, `TOP 4 |`, `(+ Free Gift)`), dalle emoji, dai formati (`50ml`, `3.38 fl.oz.`), dalle tonalità (`No. 17`) e dai suffissi regionali (`- EU`).
@@ -51,6 +66,7 @@ Molte marche coreane hanno un negozio Shopify, e Shopify pubblica il catalogo in
   - Prende gli ingredienti solo se la descrizione contiene una vera lista INCI, cosa che succede di rado.
 - **Cosa manca:** i negozi **non pubblicano il codice a barre**. Per questo questi prodotti si trovano con la ricerca, ma la prima scansione non li riconosce. Quando un utente scansiona un codice sconosciuto, l'app propone i prodotti già in catalogo, e l'utente può collegarlo con "È questo?". Da quel momento il codice è riconosciuto per tutti.
 - **Aggiornamento:** `npm run import:siti-brand` (opzioni `--brand <slug>` e `--dry`). È idempotente: aggiorna per slug. Fa pause tra le richieste e aspetta se il negozio risponde 429.
+- **Siti provati e scartati:** Biodance (negozio europeo con pagine promozionali in più lingue), Tatcha e SeoulCeuticals (marche americane), MUJI (non solo skincare). Non usano Shopify, o non espongono il catalogo: Isntree, Purito, Goodal, Abib, Pyunkang Yul, Some By Mi, Laneige, Innisfree, Sulwhasoo, Hince, rom&nd e quasi tutte le giapponesi (Shiseido, Kosé, Kanebo, Rohto/Hada Labo JP, Kao/Bioré, Curél, Canmake, Decorté, Albion).
 - **Attenzione:**
   - Prima di aggiungere una marca, controlla che il suo `robots.txt` e i suoi termini d'uso non vietino la raccolta automatica.
   - Se una marca chiede la rimozione: toglila da `BRAND_SITES` e cancella i suoi prodotti con `fonte = 'sito_brand'`.

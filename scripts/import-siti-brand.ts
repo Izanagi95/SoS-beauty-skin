@@ -31,15 +31,31 @@ export const BRAND_SITES: BrandSite[] = [
   { nome: "AXIS-Y", dominio: "axis-y.com", paese: "KR" },
   { nome: "Medicube", dominio: "medicube.us", paese: "KR" },
   { nome: "TIRTIR", dominio: "tirtir.us", paese: "KR" },
+  { nome: "Round Lab", dominio: "roundlab.com", paese: "KR" },
+  { nome: "Manyo", dominio: "manyo.us", paese: "KR" },
+  { nome: "d'Alba", dominio: "dalba.com", paese: "KR" },
+  { nome: "Dear, Klairs", dominio: "klairs.com", paese: "KR" },
+  { nome: "Missha", dominio: "misshaus.com", paese: "KR" },
+  { nome: "Neogen", dominio: "neogenlab.us", paese: "KR" },
+  { nome: "heimish", dominio: "heimish.us", paese: "KR" },
+  { nome: "Medi-Peel", dominio: "medipeel.us", paese: "KR" },
+  { nome: "celimax", dominio: "celimax.us", paese: "KR" },
+  { nome: "Thank You Farmer", dominio: "thankyoufarmer.us", paese: "KR" },
+  { nome: "Jumiso", dominio: "jumiso.us", paese: "KR" },
+  { nome: "Tocobo", dominio: "tocobo.us", paese: "KR" },
+  { nome: "Mediheal", dominio: "mediheal.com", paese: "KR" },
+  { nome: "numbuzin", dominio: "numbuzinus.com", paese: "KR" },
   { nome: "DHC", dominio: "www.dhccare.com", paese: "JP" },
   { nome: "Hada Labo Tokyo", dominio: "hadalabotokyo.com", paese: "JP" },
   { nome: "SK-II", dominio: "sk-ii.com", paese: "JP" },
+  { nome: "FANCL", dominio: "fancl.com", paese: "JP" },
 ];
 
 const UA = "SoSBeautySkin/0.1 (import catalogo)";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
+  const seenHandles = new Set<string>();
   for (let page = 1; page <= 20; page++) {
     const url = `https://${dominio}/products.json?limit=250&page=${page}`;
     let res: Response | null = null;
@@ -54,7 +70,11 @@ async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
     }
     const data = (await res.json()) as { products?: ShopifyProduct[] };
     if (!data.products?.length) return;
-    yield* data.products;
+    // Alcuni negozi ignorano ?page= e ripetono gli stessi prodotti: fermati quando non ce ne sono di nuovi
+    const fresh = data.products.filter((p) => p.handle && !seenHandles.has(p.handle));
+    if (!fresh.length) return;
+    for (const p of fresh) seenHandles.add(p.handle!);
+    yield* fresh;
     if (data.products.length < 250) return;
     await sleep(2000);
   }

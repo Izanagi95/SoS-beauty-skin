@@ -72,10 +72,10 @@ export function cleanTitle(title: string, brand?: string): string {
     .replace(/\([^)]*(free|gift|off|%|\+|bogo|limited|exclusive|only)[^)]*\)/gi, " ")
     // Formato e tonalità: la stessa referenza in più misure è un solo prodotto
     .replace(/\s+No\.\s?\d+\b.*$/i, "")
-    .replace(/\(?\s*\d+(\.\d+)?\s*(ml|g|fl\.?\s?oz\.?)\s*\)?/gi, " ")
+    .replace(/\(?\s*\d+(\.\d+)?\s*(ml|g|(fl\.?\s?)?oz\.?)\s*\)?/gi, " ")
     .replace(/[_\s-]+(eu|uk|us|global|new)$/i, "")
     .replace(/\s+/g, " ")
-    .replace(/^[\s\-|:]+|[\s\-|:(]+$/g, "")
+    .replace(/^[\s\-|:]+|[\s\-|:(/]+$/g, "")
     .trim();
   // Alcuni negozi ripetono la marca nel nome
   if (brand) t = t.replace(new RegExp(`^${brand.replace(/[^\w]/g, ".?")}\\s+`, "i"), "");
@@ -102,8 +102,9 @@ export function mapShopifyProduct(p: ShopifyProduct, site: BrandSite): MappedSit
   if (NOT_SINGLE.test(raw) || NOT_SINGLE_TYPE.test(type) || /free\s*gift/i.test(raw)) return null;
   if (NOT_SKINCARE.test(`${raw} ${type}`) || NOT_PRODUCT.test(raw)) return null;
   if (!SKINCARE_WORD.test(`${raw} ${type}`)) return null;
-  // Omaggi e prodotti a prezzo zero
-  if (p.variants?.length && p.variants.every((v) => Number(v.price ?? 0) === 0)) return null;
+  // Omaggi a prezzo zero (alcuni negozi sono solo vetrina e hanno tutto a zero: quelli si tengono)
+  const free = p.variants?.length && p.variants.every((v) => Number(v.price ?? 0) === 0);
+  if (free && /(gift|free|clone|sample|gwp)/i.test(p.handle)) return null;
 
   const nome = cleanTitle(raw, site.nome);
   if (nome.length < 3) return null;

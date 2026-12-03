@@ -48,8 +48,22 @@ describe("mapShopifyProduct", () => {
       mapShopifyProduct({ ...base, title: "Rich Cream", product_type: "Bundle" }, site),
     ).toBeNull();
     expect(
-      mapShopifyProduct({ title: "Cream", handle: "c", variants: [{ price: "0.00" }] }, site),
+      mapShopifyProduct(
+        { title: "Cream", handle: "cream-free-gift", variants: [{ price: "0.00" }] },
+        site,
+      ),
     ).toBeNull();
+    // Negozio vetrina: prezzi a zero ma prodotto vero
+    expect(
+      mapShopifyProduct(
+        {
+          title: "True Water Deep Serum",
+          handle: "true-water-deep-serum",
+          variants: [{ price: "0" }],
+        },
+        site,
+      ),
+    ).not.toBeNull();
   });
 
   it("riconosce essenze e fiale come sieri", () => {
@@ -68,6 +82,9 @@ describe("cleanTitle", () => {
     );
     expect(cleanTitle("🎁 Dynasty Cream (+ Free Gift) - EU")).toBe("Dynasty Cream");
     expect(cleanTitle("Dynasty Cream 3.38 fl.oz.(100ml)")).toBe("Dynasty Cream");
+    expect(cleanTitle("Real Fresh Foam Cleanser Blueberry 5.6 oz /")).toBe(
+      "Real Fresh Foam Cleanser Blueberry",
+    );
     expect(
       cleanTitle(
         "BEST SELLER ON SALE | mixsoon PDRN Tinted Moisturizer No. 17 Bare 50ml",
