@@ -81,3 +81,16 @@ h2 {
 @utility label {
   @apply mb-1 block text-sm font-medium;
 }
+
+/* Righe di chip scorrevoli su mobile: niente barra di scorrimento visibile, bordi sfumati */
+@utility chip-scroll {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  @media (width >= 40rem) {
+    mask-image: none;
+  }
+}

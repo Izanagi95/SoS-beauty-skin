@@ -130,3 +130,7 @@ Se un prodotto non si trova, l'utente lo aggiunge con la foto del fronte e del r
 - **Giappone (e-Gov, MHLW):** solo statistiche di produzione, nessun elenco di prodotti.
 - **[The Beauty API](https://thebeautyapi.com):** 430.000 prodotti, ma è a pagamento (da $40 al mese; la ricerca per codice a barre parte da $60). Il campione gratuito ha licenza CC BY-NC (non commerciale) e contiene solo 14 prodotti coreani e 3 giapponesi.
 - **Dataset su Kaggle e simili, copiati da Olive Young, @cosme o Sephora:** gratuiti, ma presi dai siti dei negozi senza permesso. Non adatti a un'app pubblica.
+
+## Foto e riconoscimento dall'aspetto
+
+Lo scanner, quando non trova il codice a barre e non legge l'etichetta, confronta la foto dell'utente con le foto del catalogo. Per ogni prodotto con foto, `npm run impronte-foto` calcola un'impronta visiva (modello aperto DINOv2 small, eseguito sul nostro server: nessun servizio esterno) e la salva in `product_image_embeddings`. La foto dell'utente non viene salvata. Dopo ogni import va rilanciato.

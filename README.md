@@ -12,6 +12,7 @@ npm run db:local          # Postgres locale su :54329 (lascialo aperto in un ter
 npx prisma migrate deploy
 npm run import:obf        # importa prodotti skincare da Open Beauty Facts
 npm run import:siti-brand # K-beauty e J-beauty dai siti ufficiali delle marche
+npm run impronte-foto     # impronte visive delle foto, per riconoscere le confezioni dall'aspetto
 npm run seed:demo         # facoltativo: utenti e recensioni finte
 npm run dev
 ```
@@ -47,6 +48,7 @@ Da dove vengono i dati prodotto, licenze e aggiornamento: [FONTI_DATI.md](FONTI_
 | `npm run lint`, `npm run typecheck` | Controlli statici |
 | `npm run import:obf -- --pages 10` | Import da API OBF (limitato a ~10 pagine). Per tutto il catalogo scarica l'export CSV in `data/` e usa `-- --file data/en.openbeautyfacts.org.products.csv.gz` (opzioni `--country italy`, `--dry`) |
 | `npm run import:siti-brand` | Import dai siti ufficiali di marche coreane e giapponesi (Shopify, oppure sitemap + JSON-LD) (opzioni `--brand <slug>`, `--dry`). Vedi [FONTI_DATI.md](FONTI_DATI.md) |
+| `npm run impronte-foto` | Calcola le impronte visive (DINOv2, gira sul server, ~25 MB scaricati al primo uso) delle foto prodotto, usate dallo scanner per riconoscere una confezione dall'aspetto. Va rilanciato dopo ogni import; rifà solo quelle mancanti o cambiate (opzione `--limit N`) |
 | `npm run summaries` | Rigenera tutti i riassunti IA |
 | `npm run seed:demo` / `-- --clean` | Aggiunge / rimuove dati demo |
 | `npm run cleanup:receipts` (`-- --dry`) | Cancella i file di scontrini già moderati, orfani o in attesa da oltre 90 giorni. Da eseguire ogni giorno in produzione |

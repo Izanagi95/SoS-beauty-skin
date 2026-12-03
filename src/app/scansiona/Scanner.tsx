@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { cleanEan, isValidEan } from "@/lib/catalog/ean";
-import { readLabel, toJpeg, type Candidate, type LabelResult } from "./label-reader";
+import { readLabel, readLook, toJpeg, type Candidate, type LabelResult } from "./label-reader";
 import { findBarcode, loadPhoto, photoToJpeg } from "./photo";
 import { Icon } from "@/components/Icon";
 import { LinkBarcode } from "./LinkBarcode";
@@ -307,10 +307,21 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
             return;
           }
           // Due elenchi: candidati sicuri e "forse"; quelli sicuri di una foto prevalgono
-          const target = r.incerti ? weak : sure;
-          for (const c of r.candidati) {
-            const prev = target.get(c.slug);
-            if (!prev || prev.score < c.score) target.set(c.slug, c);
+          const merge = (list: Candidate[], uncertain: boolean | undefined) => {
+            const target = uncertain ? weak : sure;
+            for (const c of list) {
+              const prev = target.get(c.slug);
+              if (!prev || prev.score < c.score) target.set(c.slug, c);
+            }
+          };
+          merge(r.candidati, r.incerti);
+          // Etichetta non letta o dubbia: si confronta l'aspetto della confezione col catalogo
+          if (!r.candidati.length || r.incerti) {
+            const small = await photoToJpeg(bitmap, 512);
+            if (small) {
+              const look = await readLook(small);
+              merge(look.candidati, look.incerti);
+            }
           }
           const best = sure.size ? sure : weak;
           if (best.size) {

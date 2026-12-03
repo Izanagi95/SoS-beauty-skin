@@ -69,7 +69,7 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
       </div>
 
       {/* Filtri rapidi: un tocco, senza moduli */}
-      <nav aria-label="Tipo di pelle" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      <nav aria-label="Tipo di pelle" className="-mx-4 mt-4 flex gap-2 overflow-x-auto chip-scroll px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
         <Link href={withParam("pelle", null)} className={chip(!validPelle)} aria-current={!validPelle ? "true" : undefined}>
           Tutte le pelli
         </Link>

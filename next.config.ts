@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },
   },
-  serverExternalPackages: ["pg"],
+  // onnxruntime-node e sharp hanno binari nativi: non vanno impacchettati
+  serverExternalPackages: ["pg", "@huggingface/transformers", "onnxruntime-node", "sharp"],
   poweredByHeader: false,
   async headers() {
     return [

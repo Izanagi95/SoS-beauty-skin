@@ -70,7 +70,7 @@ export default async function Home(props: PageProps<"/">) {
         <h2 id="pelle" className="text-2xl font-medium">
           Per il tuo tipo di pelle
         </h2>
-        <div className="mt-4 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div className="mt-4 -mx-4 flex gap-2 overflow-x-auto chip-scroll px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {Object.entries(SKIN_TYPES).map(([id, label]) => (
             <Link key={id} href={`/cerca?pelle=${id}`} className="btn-secondary shrink-0 rounded-full">
               {label}

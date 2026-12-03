@@ -61,7 +61,7 @@ export default async function AdminPage(props: PageProps<"/admin">) {
       {!features.ai && (
         <p className="mt-2 text-xs text-muted">IA non configurata (GEMINI_API_KEY): i riassunti non vengono generati.</p>
       )}
-      <nav className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
+      <nav className="-mx-4 mt-5 flex gap-2 overflow-x-auto chip-scroll px-4 py-1">
         {(Object.keys(TABS) as Tab[]).map((t) => (
           <Link
             key={t}

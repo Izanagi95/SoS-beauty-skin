@@ -69,3 +69,16 @@ export async function readLabel(image: Blob, aiVision: boolean): Promise<LabelRe
     throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Errore");
   return res.json();
 }
+
+/**
+ * Riconoscimento dall'aspetto: la foto (ridotta) va al server, che la confronta con le foto
+ * del catalogo. Serve quando l'etichetta non si legge (scritte coreane, giapponesi, stilizzate).
+ * Se il servizio non c'è, nessun candidato: non è un errore per l'utente.
+ */
+export async function readLook(image: Blob): Promise<{ candidati: Candidate[]; incerti: boolean }> {
+  const form = new FormData();
+  form.append("foto", image, "confezione.jpg");
+  const res = await fetch("/api/aspetto", { method: "POST", body: form }).catch(() => null);
+  if (!res?.ok) return { candidati: [], incerti: false };
+  return res.json();
+}

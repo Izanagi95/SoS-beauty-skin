@@ -64,10 +64,11 @@ model Product {
   stato            ModerationStatus @default(approvata)
   creatoIl         DateTime         @default(now()) @map("creato_il")
 
-  offers  Offer[]
-  reviews Review[]
-  summary Summary?
-  clicks  Click[]
+  offers    Offer[]
+  reviews   Review[]
+  summary   Summary?
+  embedding ProductImageEmbedding?
+  clicks    Click[]
 
   @@index([brandId])
   @@map("products")
@@ -156,4 +157,19 @@ model Click {
 
   @@index([productId])
   @@map("clicks")
+}
+
+/// Impronta visiva (DINOv2) della foto di un prodotto, per riconoscerlo dall'aspetto della confezione
+model ProductImageEmbedding {
+  productId   String   @id @map("product_id") @db.Uuid
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// Modello usato (es. dinov2-small-q8): cambiando modello le impronte vanno ricalcolate
+  modello     String
+  /// Vettore normalizzato, float32 little-endian
+  vettore     Bytes
+  /// Foto da cui è stata calcolata: se cambia, l'impronta va rifatta
+  immagineUrl String   @map("immagine_url")
+  creatoIl    DateTime @default(now()) @map("creato_il")
+
+  @@map("product_image_embeddings")
 }
