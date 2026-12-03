@@ -111,7 +111,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
       />
 
       <section className="grid gap-6 sm:grid-cols-[280px_1fr] sm:gap-10">
-        <div className="card flex items-center justify-center bg-white p-6">
+        <div className="card flex items-center justify-center bg-white p-6 dark:bg-surface">
           <ProductImage src={product.immagineUrl} alt={nome} size={220} priority />
         </div>
         <div className="flex flex-col">

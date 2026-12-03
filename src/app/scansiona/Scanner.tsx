@@ -189,7 +189,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
 
   return (
     <div className="mt-5 space-y-4">
-      <div className="relative aspect-square overflow-hidden rounded-3xl bg-stone-950 sm:aspect-[4/3]">
+      <div className="relative aspect-square overflow-hidden rounded-3xl bg-stone-950 sm:aspect-[4/3] dark:bg-black dark:ring-1 dark:ring-border">
         <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
         {state.kind === "scanning" && (
           <>
