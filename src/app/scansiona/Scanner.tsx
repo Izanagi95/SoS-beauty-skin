@@ -44,6 +44,15 @@ declare global {
 const LABEL_INTERVAL_MS = { ai: 2500, ocr: 1200 };
 const LABEL_MAX_ATTEMPTS = { ai: 12, ocr: 40 };
 
+const RESULTS_KEY = "scansiona:risultati";
+const RESULTS_TTL_MS = 30 * 60_000;
+interface SavedResults {
+  at: number;
+  candidates: Candidate[];
+  incerti: boolean;
+  letto: string;
+}
+
 export function Scanner({ aiVision }: { aiVision: boolean }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -62,6 +71,41 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
   const [letto, setLetto] = useState("");
   /** Torcia della fotocamera: null se il telefono non la supporta */
   const [torch, setTorch] = useState<{ on: boolean; toggle: () => void } | null>(null);
+
+  // Risultati dell'ultima scansione salvati nella sessione: se si apre il prodotto sbagliato
+  // e si torna indietro, la lista è ancora lì senza rifare la scansione (valgono 30 minuti)
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(RESULTS_KEY) ?? "null") as SavedResults | null;
+      if (!saved || Date.now() - saved.at > RESULTS_TTL_MS || !saved.candidates.length) return;
+      // sessionStorage esiste solo nel browser: il ripristino va fatto dopo l'idratazione
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCandidates(saved.candidates);
+      setIncerti(saved.incerti);
+      setLetto(saved.letto);
+      setLabelStatus("trovati");
+    } catch {
+      // sessione non disponibile (navigazione privata): si rifà la scansione
+    }
+  }, []);
+  const firstSave = useRef(true);
+  useEffect(() => {
+    // Al primo giro i risultati salvati non sono ancora stati ripristinati: non cancellarli
+    if (firstSave.current) {
+      firstSave.current = false;
+      return;
+    }
+    try {
+      if (candidates.length) {
+        const saved: SavedResults = { at: Date.now(), candidates, incerti, letto };
+        sessionStorage.setItem(RESULTS_KEY, JSON.stringify(saved));
+      } else {
+        sessionStorage.removeItem(RESULTS_KEY); // lista chiusa o nuova scansione
+      }
+    } catch {
+      // sessione non disponibile
+    }
+  }, [candidates, incerti, letto]);
 
   const clearPhoto = useCallback(() => {
     setPhoto((p) => {

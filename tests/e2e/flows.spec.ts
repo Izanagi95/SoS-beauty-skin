@@ -226,6 +226,11 @@ test("riconoscimento dall'etichetta: foto di una confezione → prodotto propost
   await expect(proposta.first()).toBeVisible({ timeout: 90_000 });
   await proposta.first().click();
   await expect(page).toHaveURL(productPath);
+
+  // Prodotto sbagliato? Tornando indietro la lista dei risultati è ancora lì, senza rifare la scansione
+  await page.goBack();
+  await expect(page).toHaveURL("/scansiona");
+  await expect(proposta.first()).toBeVisible();
 });
 
 test("le pagine protette chiedono l'accesso", async ({ page }) => {
