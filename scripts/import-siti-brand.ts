@@ -20,6 +20,7 @@ import {
 } from "../src/lib/catalog/shopify";
 import { slugify } from "../src/lib/catalog/slug";
 import { findLdProduct, mapLdProduct } from "../src/lib/catalog/jsonld";
+import yesstyleBrands from "./data/yesstyle-brands.json";
 
 export const BRAND_SITES: BrandSite[] = [
   { nome: "COSRX", dominio: "www.cosrx.com", paese: "KR" },
@@ -132,6 +133,15 @@ export const RESELLER_SITES: BrandSite[] = [
   // Negozio Shopify di un rivenditore: catalogo pubblico filtrato per marca
   { nome: "Some By Mi", dominio: "bloomingkoco.com", paese: "KR", vendor: /^some ?by ?mi$/i },
   { nome: "Ongredients", dominio: "bloomingkoco.com", paese: "KR", vendor: /^ongredients$/i },
+  // Altre marche di skincare coreana e giapponese vendute da YesStyle (scripts/data/yesstyle-brands.json)
+  ...yesstyleBrands.map((b) => ({
+    nome: b.nome,
+    dominio: "www.yesstyle.com",
+    paese: b.paese as "KR" | "JP",
+    // La marca sulla pagina prodotto va confrontata come slug: "The History of Whoo" = the-whoo
+    vendor: new RegExp(`^(${b.ys}|${slugify(b.nome)})$`, "i"),
+    listaUrl: `${YS}/${b.lista}`,
+  })),
 ];
 
 const UA ="SoSBeautySkin/0.1 (import catalogo)";

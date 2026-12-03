@@ -88,7 +88,7 @@ export function mapLdProduct(p: LdProduct, url: string, site: BrandSite): Mapped
   // Pagine di un rivenditore: solo i prodotti della marca cercata
   if (site.vendor) {
     const brand = [p.brand ?? []].flat().map((b) => (typeof b === "string" ? b : (b.name ?? "")))[0] ?? "";
-    if (!site.vendor.test(brand.trim())) return null;
+    if (!site.vendor.test(brand.trim()) && !site.vendor.test(slugify(brand))) return null;
   }
   const nome = cleanTitle(raw, site.nome);
   if (nome.length < 3) return null;
