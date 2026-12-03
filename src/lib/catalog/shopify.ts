@@ -86,6 +86,7 @@ export function cleanTitle(title: string, brand?: string): string {
   let t = main
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, " ")
     .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\*[^*]{1,20}\*/g, " ") // "*renew*", "*NEW*": etichette promozionali
     .replace(/\([^)]*(free|gift|off|%|\+|bogo|limited|exclusive|only)[^)]*\)/gi, " ")
     // Formato e tonalità: la stessa referenza in più misure è un solo prodotto
     .replace(/\s+No\.\s?\d+\b.*$/i, "")

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function ScanPage() {
   return (
-    <main className="mx-auto w-full max-w-md px-4 py-6 sm:py-10">
-      <h1 className="text-3xl font-medium">Scansiona</h1>
+    <main className="mx-auto w-full max-w-md px-4 py-4 sm:py-10">
+      <h1 className="text-2xl font-medium sm:text-3xl">Scansiona</h1>
       <p className="mt-1 text-sm text-muted">
         Inquadra il prodotto: riconosciamo il codice a barre o il nome scritto sulla confezione.
       </p>

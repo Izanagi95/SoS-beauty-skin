@@ -361,7 +361,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
   return (
     <div className="mt-5 space-y-4">
       <div
-        className={`relative aspect-square overflow-hidden rounded-3xl bg-stone-950 sm:aspect-[4/3] dark:bg-black dark:ring-1 dark:ring-border ${dragging ? "ring-4 ring-accent" : ""}`}
+        className={`relative aspect-[4/3] max-h-[42dvh] w-full overflow-hidden rounded-3xl bg-stone-950 dark:bg-black dark:ring-1 dark:ring-border ${dragging ? "ring-4 ring-accent" : ""}`}
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);

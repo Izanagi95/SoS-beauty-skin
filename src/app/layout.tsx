@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { BottomNav } from "@/components/BottomNav";
 import Script from "next/script";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { env } from "@/lib/env";
 import "./globals.css";
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <SiteHeader />
         <div className="flex flex-1 flex-col">{children}</div>
-        <footer className="border-t border-border px-4 pt-8 pb-28 text-center text-xs text-muted sm:pb-8">
+        <SiteFooter>
           <p>
             Comparatore indipendente. Alcuni link ai negozi sono di affiliazione: se acquisti riceviamo una
             piccola commissione, senza costi per te. Non influisce mai sui voti.
@@ -50,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               Come verifichiamo le recensioni
             </a>
           </p>
-        </footer>
+        </SiteFooter>
         <BottomNav />
         {plausibleDomain && (
           <Script defer data-domain={plausibleDomain} src="https://plausible.io/js/script.tagged-events.js" />

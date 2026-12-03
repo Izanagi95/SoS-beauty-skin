@@ -26,7 +26,7 @@ export default async function Home(props: PageProps<"/">) {
         </p>
       )}
 
-      <section className="relative -mx-4 mb-12 overflow-hidden px-4 pt-12 pb-10 sm:pt-20 sm:pb-14">
+      <section className="relative -mx-4 mb-6 overflow-hidden px-4 pt-8 pb-4 sm:mb-12 sm:pt-20 sm:pb-14">
         {/* Alone rosa morbido dietro al titolo */}
         <div
           aria-hidden
@@ -43,7 +43,7 @@ export default async function Home(props: PageProps<"/">) {
             Cerca un prodotto o inquadralo con la fotocamera: trovi voti verificati, pro e contro e difetti
             emersi dopo mesi di utilizzo.
           </p>
-          <div className="mt-8 flex max-w-2xl flex-col gap-3 sm:flex-row">
+          <div className="mt-6 flex max-w-2xl flex-col gap-3 sm:mt-8 sm:flex-row">
             <SearchBox />
             <Link href="/scansiona" className="btn-secondary !py-3 sm:shrink-0">
               <Icon name="scan" /> Scansiona
@@ -52,7 +52,7 @@ export default async function Home(props: PageProps<"/">) {
         </div>
       </section>
 
-      <section aria-label="Come funziona" className="mb-14 grid gap-3 sm:grid-cols-3">
+      <section aria-label="Come funziona" className="mb-10 grid gap-3 sm:mb-14 sm:grid-cols-3">
         {PROMISES.map((p) => (
           <div key={p.title} className="card flex gap-4 p-4 sm:block sm:p-5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
