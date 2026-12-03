@@ -1,7 +1,8 @@
 /**
- * Importa i prodotti skincare dai negozi ufficiali (Shopify) di marche coreane e giapponesi.
- * Usa il catalogo pubblico /products.json, con pause tra le richieste.
- * I siti non pubblicano i codici a barre: li collegano gli utenti quando scansionano.
+ * Importa i prodotti skincare dai siti ufficiali di marche coreane e giapponesi. Due modi:
+ *  - negozi Shopify: catalogo pubblico /products.json (senza codici a barre);
+ *  - altri siti: sitemap + dati strutturati JSON-LD di ogni pagina prodotto (spesso con codice a barre).
+ * Pause tra le richieste e rispetto del robots.txt. I codici mancanti li collegano gli utenti scansionando.
  *
  *   npm run import:siti-brand                 # tutte le marche
  *   npm run import:siti-brand -- --brand anua # una sola marca (slug)
@@ -18,6 +19,7 @@ import {
   type ShopifyProduct,
 } from "../src/lib/catalog/shopify";
 import { slugify } from "../src/lib/catalog/slug";
+import { findLdProduct, mapLdProduct } from "../src/lib/catalog/jsonld";
 
 export const BRAND_SITES: BrandSite[] = [
   { nome: "COSRX", dominio: "www.cosrx.com", paese: "KR" },
@@ -49,6 +51,28 @@ export const BRAND_SITES: BrandSite[] = [
   { nome: "Hada Labo Tokyo", dominio: "hadalabotokyo.com", paese: "JP" },
   { nome: "SK-II", dominio: "sk-ii.com", paese: "JP" },
   { nome: "FANCL", dominio: "fancl.com", paese: "JP" },
+  { nome: "Decorté", dominio: "decortecosmetics.com", paese: "JP" },
+  // Siti con sitemap + JSON-LD (codice a barre incluso)
+  {
+    nome: "Shiseido",
+    dominio: "www.shiseido.com",
+    paese: "JP",
+    sitemap: "https://www.shiseido.com/us/en/sitemap_0-product.xml",
+  },
+  {
+    nome: "Bioré",
+    dominio: "us.biore.com",
+    paese: "JP",
+    sitemap: "https://us.biore.com/sitemap.xml",
+    filtroUrl: "/products/",
+  },
+  {
+    nome: "Curél",
+    dominio: "us.curel.com",
+    paese: "JP",
+    sitemap: "https://us.curel.com/sitemap.xml",
+    filtroUrl: "/products/",
+  },
 ];
 
 const UA = "SoSBeautySkin/0.1 (import catalogo)";
@@ -80,7 +104,96 @@ async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
   }
 }
 
+const BROWSER_UA = "Mozilla/5.0 (compatible; SoSBeautySkin/0.1; import catalogo)";
+
+/** Percorsi vietati a tutti i bot (User-agent: *) nel robots.txt del sito. */
+async function disallowedPaths(origin: string): Promise<string[]> {
+  const res = await fetch(`${origin}/robots.txt`, { headers: { "user-agent": BROWSER_UA } }).catch(
+    () => null,
+  );
+  if (!res?.ok) return [];
+  const rules: string[] = [];
+  let forAll = false;
+  for (const line of (await res.text()).split(/\r?\n/)) {
+    const [k, ...v] = line.split(":");
+    const key = k.trim().toLowerCase();
+    const val = v.join(":").trim();
+    if (key === "user-agent") forAll = val === "*";
+    else if (forAll && key === "disallow" && val) rules.push(val);
+  }
+  return rules;
+}
+
+const locs = (xml: string) =>
+  [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?([^<\]]+)/g)].map((m) =>
+    m[1].trim().replace(/&amp;/g, "&"),
+  );
+
+/** URL delle pagine prodotto dalla sitemap (anche indice di sitemap), filtrati e ammessi dal robots.txt. */
+async function sitemapUrls(site: BrandSite): Promise<string[]> {
+  const origin = new URL(site.sitemap!).origin;
+  const blocked = await disallowedPaths(origin);
+  const urls = new Set<string>();
+  const queue = [site.sitemap!];
+  while (queue.length) {
+    const res = await fetch(queue.shift()!, { headers: { "user-agent": BROWSER_UA } });
+    if (!res.ok) continue;
+    const xml = await res.text();
+    if (/<sitemapindex/i.test(xml)) queue.push(...locs(xml).filter((u) => /product/i.test(u)));
+    else for (const u of locs(xml)) urls.add(u);
+    await sleep(1000);
+  }
+  // Regole robots.txt: prefisso, con * come jolly e $ come fine percorso
+  const rules = blocked.map(
+    (b) => new RegExp(`^${b.replace(/[.+?^{}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}`),
+  );
+  return [...urls].filter((u) => {
+    const { pathname, search } = new URL(u);
+    return (
+      (!site.filtroUrl || u.includes(site.filtroUrl)) &&
+      !rules.some((r) => r.test(pathname + search))
+    );
+  });
+}
+
+/** Legge ogni pagina prodotto con calma e ne estrae il Product JSON-LD. */
+async function* fetchLdProducts(site: BrandSite): AsyncGenerator<MappedSiteProduct | null> {
+  const urls = await sitemapUrls(site);
+  console.log(`  ${site.nome}: ${urls.length} pagine dalla sitemap`);
+  for (const url of urls) {
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      res = await fetch(url, { headers: { "user-agent": BROWSER_UA, accept: "text/html" } }).catch(
+        () => null,
+      );
+      if (res?.status !== 429) break;
+      await sleep(30_000 * (attempt + 1)); // il sito chiede di rallentare
+    }
+    if (res?.ok) {
+      const ld = findLdProduct(await res.text());
+      yield ld ? mapLdProduct(ld, url, site) : null;
+    } else yield null;
+    await sleep(1500);
+  }
+}
+
 async function upsert(m: MappedSiteProduct, brandId: string) {
+  // Codice a barre già in catalogo (es. da Open Beauty Facts): completa quel prodotto invece di duplicarlo
+  if (m.ean) {
+    const existing = await prisma.product.findUnique({ where: { ean: m.ean } });
+    if (existing) {
+      await prisma.product.update({
+        where: { id: existing.id },
+        data: {
+          fonteUrl: existing.fonteUrl ?? m.fonteUrl,
+          immagineUrl: existing.immagineUrl ?? m.immagineUrl,
+          ingredienti: existing.ingredienti ?? m.ingredienti,
+          brandId: existing.brandId ?? brandId,
+        },
+      });
+      return;
+    }
+  }
   const data = {
     nome: m.nome,
     brandId,
@@ -92,10 +205,15 @@ async function upsert(m: MappedSiteProduct, brandId: string) {
     // Non sovrascrivere ingredienti già noti con un valore vuoto
     ...(m.ingredienti ? { ingredienti: m.ingredienti, senzaProfumo: m.senzaProfumo } : {}),
   };
+  const current = await prisma.product.findUnique({
+    where: { slug: m.slug },
+    select: { ean: true },
+  });
+  const ean = current?.ean ?? m.ean ?? null;
   await prisma.product.upsert({
     where: { slug: m.slug },
-    update: data,
-    create: { ...data, slug: m.slug, fonte: "sito_brand", stato: "approvata" },
+    update: { ...data, ean },
+    create: { ...data, ean, slug: m.slug, fonte: "sito_brand", stato: "approvata" },
   });
 }
 
@@ -108,13 +226,20 @@ async function main() {
     if (only && slugify(site.nome) !== only) continue;
     const seen = new Map<string, MappedSiteProduct>();
     let letti = 0;
-    for await (const p of fetchProducts(site.dominio)) {
+    const source = site.sitemap
+      ? fetchLdProducts(site)
+      : (async function* () {
+          for await (const p of fetchProducts(site.dominio)) yield mapShopifyProduct(p, site);
+        })();
+    for await (const m of source) {
       letti++;
-      const m = mapShopifyProduct(p, site);
       // Lo stesso prodotto compare più volte (versioni EU/UK, promo): tieni il primo
       if (m && !seen.has(m.slug)) seen.set(m.slug, m);
     }
-    console.log(`${site.nome}: ${seen.size} prodotti su ${letti} letti`);
+    const conCodice = [...seen.values()].filter((m) => m.ean).length;
+    console.log(
+      `${site.nome}: ${seen.size} prodotti su ${letti} letti${conCodice ? ` (${conCodice} con codice a barre)` : ""}`,
+    );
     if (!dry && seen.size) {
       const slug = slugify(site.nome);
       const brand = await prisma.brand.upsert({

@@ -20,6 +20,13 @@ export interface BrandSite {
   dominio: string;
   /** Paese della marca (ISO alpha-2) */
   paese: "KR" | "JP";
+  /**
+   * Siti non Shopify (o con /products.json chiuso): sitemap da cui prendere le pagine prodotto,
+   * lette poi tramite i dati strutturati JSON-LD (schema.org Product).
+   */
+  sitemap?: string;
+  /** Solo gli URL della sitemap che contengono questo testo (es. "/products/") */
+  filtroUrl?: string;
 }
 
 export interface MappedSiteProduct {
@@ -34,6 +41,8 @@ export interface MappedSiteProduct {
   searchText: string;
   /** Pagina del prodotto sul sito della marca */
   fonteUrl: string;
+  /** Codice a barre, se il sito lo pubblica (es. nei dati strutturati JSON-LD) */
+  ean?: string | null;
 }
 
 /** Set, regali, accessori e campioncini: non sono singoli prodotti da recensire. */
@@ -52,7 +61,7 @@ const SKINCARE_WORD =
 const NOT_SKINCARE =
   /\b(shampoo|conditioner|hair|scalp|body (wash|lotion|mist|scrub|oil|cream)|deodorant|toothpaste|cushion|foundation|concealer|lip ?tint|lipstick|lip gloss|blush|eyeliner|mascara|brow|powder foundation|perfume|supplement|capsule|tablet)\b/i;
 
-const stripHtml = (html: string) =>
+export const stripHtml = (html: string) =>
   html
     .replace(/<(br|\/p|\/li|\/div|\/h\d)[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
@@ -93,15 +102,32 @@ export function extractIngredients(html: string | null | undefined): string | nu
   return list.split(",").length >= 5 ? list.slice(0, 4000) : null;
 }
 
+/** Singolo prodotto skincare viso: niente set, omaggi, accessori, trucco o corpo. */
+export function isSingleSkincare(title: string, type = ""): boolean {
+  if (NOT_SINGLE.test(title) || NOT_SINGLE_TYPE.test(type) || /free\s*gift/i.test(title))
+    return false;
+  if (NOT_SKINCARE.test(`${title} ${type}`) || NOT_PRODUCT.test(title)) return false;
+  return SKINCARE_WORD.test(`${title} ${type}`);
+}
+
+/** Categoria dal nome e dal tipo prodotto: essenze e fiale sono sieri, lozioni ed emulsioni creme. */
+export function siteCategory(nome: string, type = ""): string {
+  const hay = `${nome} ${type}`;
+  return detectCategory(nome, [
+    type,
+    /\bsun\b/i.test(hay) ? "spf" : "",
+    /(ampoule|essence)/i.test(hay) ? "serum" : "",
+    /\b(lotion|milk|moisture|emulsion)\b/i.test(hay) ? "cream" : "",
+  ]);
+}
+
 /** Converte un prodotto Shopify nel nostro formato; null se non è un singolo prodotto skincare. */
 export function mapShopifyProduct(p: ShopifyProduct, site: BrandSite): MappedSiteProduct | null {
   const raw = p.title ?? "";
   const type = p.product_type ?? "";
   const tags = Array.isArray(p.tags) ? p.tags.join(" ") : (p.tags ?? "");
   if (!raw || !p.handle) return null;
-  if (NOT_SINGLE.test(raw) || NOT_SINGLE_TYPE.test(type) || /free\s*gift/i.test(raw)) return null;
-  if (NOT_SKINCARE.test(`${raw} ${type}`) || NOT_PRODUCT.test(raw)) return null;
-  if (!SKINCARE_WORD.test(`${raw} ${type}`)) return null;
+  if (!isSingleSkincare(raw, type)) return null;
   // Omaggi a prezzo zero (alcuni negozi sono solo vetrina e hanno tutto a zero: quelli si tengono)
   const free = p.variants?.length && p.variants.every((v) => Number(v.price ?? 0) === 0);
   if (free && /(gift|free|clone|sample|gwp)/i.test(p.handle)) return null;
@@ -111,21 +137,13 @@ export function mapShopifyProduct(p: ShopifyProduct, site: BrandSite): MappedSit
 
   const body = p.body_html ? stripHtml(p.body_html) : "";
   const ingredienti = extractIngredients(p.body_html);
-  // Essenze e fiale sono sieri; il tipo prodotto aiuta quando il nome non basta
-  const hay = `${nome} ${type}`;
-  const catHints = [
-    type,
-    /\bsun\b/i.test(hay) ? "spf" : "",
-    /(ampoule|essence)/i.test(hay) ? "serum" : "",
-    /\b(lotion|milk|moisture|emulsion)\b/i.test(hay) ? "cream" : "",
-  ];
   const image = p.images?.find((i) => i.src)?.src ?? null;
 
   return {
     nome,
     slug: slugify(`${site.nome} ${nome}`),
     brand: { nome: site.nome, slug: slugify(site.nome) },
-    categoria: detectCategory(nome, catHints),
+    categoria: siteCategory(nome, type),
     ingredienti,
     // Il CDN di Shopify ridimensiona con ?width=
     immagineUrl: image ? `${image}${image.includes("?") ? "&" : "?"}width=600` : null,

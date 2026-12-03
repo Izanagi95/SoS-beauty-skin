@@ -6,7 +6,7 @@ La colonna `products.fonte` dice da quale fonte arriva ogni prodotto. `products.
 | `fonte` | Fonte | Codice a barre | Licenza / condizioni | Comando |
 |---|---|---|---|---|
 | `obf` | [Open Beauty Facts](https://world.openbeautyfacts.org) | sì | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) (dati) e CC BY-SA (foto): citare la fonte, condividere allo stesso modo | `npm run import:obf` |
-| `sito_brand` | Negozi online ufficiali delle marche (Shopify, `/products.json`) | no | Dati e foto restano delle marche: li mostriamo citando la fonte con link alla pagina originale | `npm run import:siti-brand` |
+| `sito_brand` | Siti ufficiali delle marche: negozi Shopify (`/products.json`) e altri siti (sitemap + dati strutturati JSON-LD) | Shopify no, gli altri spesso sì | Dati e foto restano delle marche: li mostriamo citando la fonte con link alla pagina originale | `npm run import:siti-brand` |
 | `utente` | Prodotti aggiunti dagli utenti (2 foto, moderati) | sì | Contenuto degli utenti, secondo i termini del sito | — |
 
 ## 1. Open Beauty Facts (`obf`)
@@ -21,56 +21,69 @@ Database collaborativo e aperto di cosmetici di tutto il mondo.
 ## 2. Siti ufficiali delle marche (`sito_brand`)
 
 Servono a coprire la K-beauty e la J-beauty, che mancano su OBF.
-Molte marche coreane hanno un negozio Shopify, e Shopify pubblica il catalogo in formato JSON su `https://<dominio>/products.json`. Il `robots.txt` di questi negozi non blocca quel percorso.
+Due modi, scelti marca per marca in `BRAND_SITES` (`scripts/import-siti-brand.ts`):
+
+- **Shopify:** molte marche hanno un negozio Shopify, che pubblica il catalogo in JSON su `https://<dominio>/products.json`. Il `robots.txt` di questi negozi non blocca quel percorso. Questi negozi non danno il codice a barre.
+- **Sitemap + JSON-LD:** per i siti non Shopify. Lo script legge la sitemap dei prodotti, scarta gli indirizzi vietati dal `robots.txt` e apre ogni pagina con una pausa di 1,5 secondi. Da ogni pagina prende i dati strutturati schema.org `Product` (nome, foto, descrizione), che i siti pubblicano per Google. Quando c'è, prende anche il **codice a barre** (`gtin`, o uno `sku` che è un EAN/UPC valido). Il codice si trova in `src/lib/catalog/jsonld.ts`.
 
 - **Marche e domini:** sono elencati in `BRAND_SITES` in `scripts/import-siti-brand.ts`. Ogni marca ha anche il paese di origine (`brands.paese`: `KR` o `JP`). Oggi sono:
 
-  | Marca | Sito Shopify | Paese | Prodotti importati* |
-  |---|---|---|---|
-  | COSRX | [www.cosrx.com](https://www.cosrx.com) | KR | 88 |
-  | Beauty of Joseon | [beautyofjoseon.com](https://beautyofjoseon.com) | KR | 17 |
-  | Anua | [anua.global](https://anua.global) | KR | 56 |
-  | SKIN1004 | [skin1004.com](https://skin1004.com) | KR | 57 |
-  | Torriden | [torriden.us](https://torriden.us) | KR | 47 |
-  | iUNIK | [iunik.com](https://iunik.com) | KR | 34 |
-  | Mixsoon | [mixsoon.us](https://mixsoon.us) | KR | 89 |
-  | Haruharu Wonder | [haruharuwonder.com](https://haruharuwonder.com) | KR | 27 |
-  | AXIS-Y | [axis-y.com](https://axis-y.com) | KR | 29 |
-  | Medicube | [medicube.us](https://medicube.us) | KR | 90 |
-  | TIRTIR | [tirtir.us](https://tirtir.us) | KR | 48 |
-  | Round Lab | [roundlab.com](https://roundlab.com) | KR | 75 |
-  | Manyo | [manyo.us](https://manyo.us) | KR | 24 |
-  | d'Alba | [dalba.com](https://dalba.com) | KR | 26 |
-  | Dear, Klairs | [klairs.com](https://klairs.com) | KR | 63 |
-  | Missha | [misshaus.com](https://misshaus.com) | KR | 69 |
-  | Neogen | [neogenlab.us](https://neogenlab.us) | KR | 100 |
-  | heimish | [heimish.us](https://heimish.us) | KR | 35 |
-  | Medi-Peel | [medipeel.us](https://medipeel.us) | KR | 18 |
-  | celimax | [celimax.us](https://celimax.us) | KR | 30 |
-  | Thank You Farmer | [thankyoufarmer.us](https://thankyoufarmer.us) | KR | 28 |
-  | Jumiso | [jumiso.us](https://jumiso.us) | KR | 19 |
-  | Tocobo | [tocobo.us](https://tocobo.us) | KR | 15 |
-  | Mediheal | [mediheal.com](https://mediheal.com) | KR | 70 |
-  | numbuzin | [numbuzinus.com](https://numbuzinus.com) | KR | 32 |
-  | DHC | [www.dhccare.com](https://www.dhccare.com) | JP | 70 |
-  | Hada Labo Tokyo | [hadalabotokyo.com](https://hadalabotokyo.com) | JP | 12 |
-  | SK-II | [sk-ii.com](https://sk-ii.com) | JP | 17 |
-  | FANCL | [fancl.com](https://fancl.com) | JP | 22 |
+  | Marca | Sito | Metodo | Paese | Prodotti importati* |
+  |---|---|---|---|---|
+  | COSRX | [www.cosrx.com](https://www.cosrx.com) | Shopify | KR | 88 |
+  | Beauty of Joseon | [beautyofjoseon.com](https://beautyofjoseon.com) | Shopify | KR | 17 |
+  | Anua | [anua.global](https://anua.global) | Shopify | KR | 56 |
+  | SKIN1004 | [skin1004.com](https://skin1004.com) | Shopify | KR | 57 |
+  | Torriden | [torriden.us](https://torriden.us) | Shopify | KR | 47 |
+  | iUNIK | [iunik.com](https://iunik.com) | Shopify | KR | 34 |
+  | Mixsoon | [mixsoon.us](https://mixsoon.us) | Shopify | KR | 89 |
+  | Haruharu Wonder | [haruharuwonder.com](https://haruharuwonder.com) | Shopify | KR | 27 |
+  | AXIS-Y | [axis-y.com](https://axis-y.com) | Shopify | KR | 29 |
+  | Medicube | [medicube.us](https://medicube.us) | Shopify | KR | 90 |
+  | TIRTIR | [tirtir.us](https://tirtir.us) | Shopify | KR | 48 |
+  | Round Lab | [roundlab.com](https://roundlab.com) | Shopify | KR | 75 |
+  | Manyo | [manyo.us](https://manyo.us) | Shopify | KR | 24 |
+  | d'Alba | [dalba.com](https://dalba.com) | Shopify | KR | 26 |
+  | Dear, Klairs | [klairs.com](https://klairs.com) | Shopify | KR | 63 |
+  | Missha | [misshaus.com](https://misshaus.com) | Shopify | KR | 69 |
+  | Neogen | [neogenlab.us](https://neogenlab.us) | Shopify | KR | 100 |
+  | heimish | [heimish.us](https://heimish.us) | Shopify | KR | 35 |
+  | Medi-Peel | [medipeel.us](https://medipeel.us) | Shopify | KR | 18 |
+  | celimax | [celimax.us](https://celimax.us) | Shopify | KR | 30 |
+  | Thank You Farmer | [thankyoufarmer.us](https://thankyoufarmer.us) | Shopify | KR | 28 |
+  | Jumiso | [jumiso.us](https://jumiso.us) | Shopify | KR | 19 |
+  | Tocobo | [tocobo.us](https://tocobo.us) | Shopify | KR | 15 |
+  | Mediheal | [mediheal.com](https://mediheal.com) | Shopify | KR | 70 |
+  | numbuzin | [numbuzinus.com](https://numbuzinus.com) | Shopify | KR | 32 |
+  | DHC | [www.dhccare.com](https://www.dhccare.com) | Shopify | JP | 70 |
+  | Hada Labo Tokyo | [hadalabotokyo.com](https://hadalabotokyo.com) | Shopify | JP | 12 |
+  | SK-II | [sk-ii.com](https://sk-ii.com) | Shopify | JP | 17 |
+  | FANCL | [fancl.com](https://fancl.com) | Shopify | JP | 22 |
+  | Decorté | [decortecosmetics.com](https://decortecosmetics.com) | Shopify | JP | 76 |
+  | Shiseido | [www.shiseido.com/us](https://www.shiseido.com/us/en/) | Sitemap + JSON-LD | JP | 69 (44 con codice a barre) |
+  | Bioré | [us.biore.com](https://us.biore.com) | Sitemap + JSON-LD | JP | 14 (14 con codice a barre) |
+  | Curél | [us.curel.com](https://us.curel.com) | Sitemap + JSON-LD | JP | 17 (16 con codice a barre) |
 
-  \* Conteggio del 3 dicembre 2026, dopo i filtri: 1307 prodotti da 29 marche (25 coreane, 4 giapponesi). Cambia a ogni import, perché i cataloghi delle marche cambiano.
-- **Normalizzazione:** `src/lib/catalog/shopify.ts`.
+  \* Conteggio del 3 dicembre 2026, dopo i filtri: 1483 prodotti da 33 marche (25 coreane, 8 giapponesi), di cui 74 con codice a barre. Cambia a ogni import, perché i cataloghi delle marche cambiano.
+- **Normalizzazione:** `src/lib/catalog/shopify.ts`, gli stessi filtri per entrambi i metodi.
   - Scarta set, duo, kit, omaggi, campioncini, accessori, merchandising e trucco.
   - Pulisce i titoli dalle promozioni (`[BOGO]`, `TOP 4 |`, `(+ Free Gift)`), dalle emoji, dai formati (`50ml`, `3.38 fl.oz.`), dalle tonalità (`No. 17`) e dai suffissi regionali (`- EU`).
   - Unisce i doppioni: stessa marca e stesso nome pulito danno lo stesso slug.
-  - Usa la prima foto (CDN Shopify, ridimensionata a 600 px).
+  - Usa la prima foto (per Shopify dal CDN, ridimensionata a 600 px).
+  - Se il codice a barre è già in catalogo (per esempio da Open Beauty Facts), completa quel prodotto con sito di origine, foto e ingredienti mancanti invece di crearne un doppione.
   - Prende gli ingredienti solo se la descrizione contiene una vera lista INCI, cosa che succede di rado.
-- **Cosa manca:** i negozi **non pubblicano il codice a barre**. Per questo questi prodotti si trovano con la ricerca, ma la prima scansione non li riconosce. Quando un utente scansiona un codice sconosciuto, l'app propone i prodotti già in catalogo, e l'utente può collegarlo con "È questo?". Da quel momento il codice è riconosciuto per tutti.
-- **Aggiornamento:** `npm run import:siti-brand` (opzioni `--brand <slug>` e `--dry`). È idempotente: aggiorna per slug. Fa pause tra le richieste e aspetta se il negozio risponde 429.
-- **Siti provati e scartati:** Biodance (negozio europeo con pagine promozionali in più lingue), Tatcha e SeoulCeuticals (marche americane), MUJI (non solo skincare). Non usano Shopify, o non espongono il catalogo: Isntree, Purito, Goodal, Abib, Pyunkang Yul, Some By Mi, Laneige, Innisfree, Sulwhasoo, Hince, rom&nd e quasi tutte le giapponesi (Shiseido, Kosé, Kanebo, Rohto/Hada Labo JP, Kao/Bioré, Curél, Canmake, Decorté, Albion).
+- **Cosa manca:** i negozi Shopify **non pubblicano il codice a barre**. Per questo questi prodotti si trovano con la ricerca, ma la prima scansione non li riconosce. Quando un utente scansiona un codice sconosciuto, l'app propone i prodotti già in catalogo, e l'utente può collegarlo con "È questo?". Da quel momento il codice è riconosciuto per tutti.
+- **Aggiornamento:** `npm run import:siti-brand` (opzioni `--brand <slug>` e `--dry`). È idempotente: aggiorna per codice a barre o per slug. Fa pause tra le richieste e aspetta se il sito risponde 429. Shiseido, Bioré e Curél leggono una pagina alla volta e richiedono qualche minuto ciascuno.
+- **Siti provati e scartati:**
+  - **Bloccano le richieste automatiche** (errore 429 da Cloudflare sulle pagine prodotto, anche andando piano). Non li forziamo: Laneige, Innisfree, Sulwhasoo (us.*, gruppo Amorepacific), Abib (en.abib.com).
+  - **`robots.txt` vieta tutto:** Purito, Some By Mi (sito in inglese), rom&nd (sito globale).
+  - **Solo in coreano**, con negozio cafe24 e senza codici a barre: Some By Mi, Laneige, Innisfree, Pyunkang Yul e Abib (siti coreani). I nomi in coreano non si troverebbero cercando in italiano o in inglese.
+  - **Nessun catalogo leggibile** (niente sitemap prodotti o dati strutturati): Isntree, Goodal, Kosé, Kanebo, Rohto/Hada Labo JP, Canmake, Clé de Peau, Anessa, IPSA, Sana.
+  - **Altro:** Biodance (negozio europeo con pagine promozionali in più lingue), Tatcha e SeoulCeuticals (marche americane), MUJI (non solo skincare).
 - **Attenzione:**
   - Prima di aggiungere una marca, controlla che il suo `robots.txt` e i suoi termini d'uso non vietino la raccolta automatica.
   - Se una marca chiede la rimozione: toglila da `BRAND_SITES` e cancella i suoi prodotti con `fonte = 'sito_brand'`.
-  - Le marche giapponesi raramente usano Shopify: molte (Shiseido, Kosé, Rohto, Kao…) non sono raggiungibili in questo modo.
+  - Per aggiungere un sito non Shopify basta una riga in `BRAND_SITES` con `sitemap` (e `filtroUrl` se la sitemap contiene anche pagine non di prodotto), purché le pagine prodotto abbiano JSON-LD `Product`.
 
 ## 3. Utenti (`utente`)
 

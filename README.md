@@ -46,7 +46,7 @@ Da dove vengono i dati prodotto, licenze e aggiornamento: [FONTI_DATI.md](FONTI_
 | `npm run test:e2e` | Playwright: build di produzione + flussi completi (serve il DB locale con catalogo) |
 | `npm run lint`, `npm run typecheck` | Controlli statici |
 | `npm run import:obf -- --pages 10` | Import da API OBF (limitato a ~10 pagine). Per tutto il catalogo scarica l'export CSV in `data/` e usa `-- --file data/en.openbeautyfacts.org.products.csv.gz` (opzioni `--country italy`, `--dry`) |
-| `npm run import:siti-brand` | Import dai negozi Shopify ufficiali di marche coreane e giapponesi (opzioni `--brand <slug>`, `--dry`). Vedi [FONTI_DATI.md](FONTI_DATI.md) |
+| `npm run import:siti-brand` | Import dai siti ufficiali di marche coreane e giapponesi (Shopify, oppure sitemap + JSON-LD) (opzioni `--brand <slug>`, `--dry`). Vedi [FONTI_DATI.md](FONTI_DATI.md) |
 | `npm run summaries` | Rigenera tutti i riassunti IA |
 | `npm run seed:demo` / `-- --clean` | Aggiunge / rimuove dati demo |
 | `npm run cleanup:receipts` (`-- --dry`) | Cancella i file di scontrini già moderati, orfani o in attesa da oltre 90 giorni. Da eseguire ogni giorno in produzione |
