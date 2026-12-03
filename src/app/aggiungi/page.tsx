@@ -10,10 +10,11 @@ export default async function AddProductPage(props: PageProps<"/aggiungi">) {
   await requireUser(`/aggiungi${ean ? `?ean=${ean}` : ""}`);
 
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-6">
-      <h1 className="text-2xl font-semibold">Aggiungi un prodotto</h1>
-      <p className="mt-1 text-sm text-muted">
-        Bastano due foto: fronte e retro con gli ingredienti. Lo verifichiamo e lo pubblichiamo entro poco.
+    <main className="mx-auto w-full max-w-xl px-4 py-6 sm:py-10">
+      <h1 className="text-3xl font-medium">Aggiungi un prodotto</h1>
+      <p className="mt-2 text-sm text-muted">
+        Bastano due foto: fronte e retro con gli ingredienti. Lo controlliamo e lo pubblichiamo a breve, e tu
+        guadagni punti.
       </p>
       <AddProductForm ean={ean} />
     </main>

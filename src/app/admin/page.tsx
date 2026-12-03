@@ -7,12 +7,25 @@ import { prisma } from "@/lib/db/prisma";
 import { features } from "@/lib/env";
 import { scoreSpam } from "@/lib/spam/score";
 import { publicUrl } from "@/lib/storage";
+import { Icon } from "@/components/Icon";
 
 export const metadata: Metadata = { title: "Moderazione", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 const TABS = { recensioni: "Recensioni", scontrini: "Scontrini", prodotti: "Prodotti", statistiche: "Statistiche" } as const;
 type Tab = keyof typeof TABS;
+
+function Empty({ text }: { text: string }) {
+  return (
+    <div className="card flex flex-col items-center p-10 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ok-soft text-ok">
+        <Icon name="check" className="h-5 w-5" />
+      </span>
+      <p className="mt-3 font-medium">Tutto in ordine</p>
+      <p className="mt-1 text-sm text-muted">{text}</p>
+    </div>
+  );
+}
 
 function Decision({ name, value, extra }: { name: string; value: string; extra?: React.ReactNode }) {
   return (
@@ -42,24 +55,30 @@ export default async function AdminPage(props: PageProps<"/admin">) {
   const counts: Record<Tab, number | null> = { recensioni: nReviews, scontrini: nReceipts, prodotti: nProducts, statistiche: null };
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-6">
-      <h1 className="text-2xl font-semibold">Moderazione</h1>
+    <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-10">
+      <p className="eyebrow">Admin</p>
+      <h1 className="mt-1 text-3xl font-medium">Moderazione</h1>
       {!features.ai && (
         <p className="mt-2 text-xs text-muted">IA non configurata (GEMINI_API_KEY): i riassunti non vengono generati.</p>
       )}
-      <nav className="mt-4 flex gap-1 overflow-x-auto border-b border-border">
+      <nav className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
         {(Object.keys(TABS) as Tab[]).map((t) => (
           <Link
             key={t}
             href={`/admin?tab=${t}`}
-            className={`whitespace-nowrap px-3 py-2 text-sm ${t === tab ? "border-b-2 border-accent font-medium" : "text-muted"}`}
+            aria-current={t === tab ? "page" : undefined}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm ${t === tab ? "border-accent bg-accent text-white dark:text-stone-950" : "border-border bg-surface hover:border-accent/50"}`}
           >
             {TABS[t]}
-            {counts[t] ? <span className="ml-1 rounded-full bg-warn-soft px-1.5 text-xs text-warn">{counts[t]}</span> : null}
+            {counts[t] ? (
+              <span className={`rounded-full px-1.5 text-xs ${t === tab ? "bg-white/25" : "bg-warn-soft text-warn"}`}>
+                {counts[t]}
+              </span>
+            ) : null}
           </Link>
         ))}
       </nav>
-      <div className="mt-5">
+      <div className="mt-6">
         {tab === "recensioni" && <ReviewQueue />}
         {tab === "scontrini" && <ReceiptQueue />}
         {tab === "prodotti" && <ProductQueue />}
@@ -76,7 +95,7 @@ async function ReviewQueue() {
     take: 50,
     include: { product: { select: { nome: true, slug: true } }, user: { select: { nome: true, email: true } }, receipt: true },
   });
-  if (!reviews.length) return <p className="text-sm text-muted">Nessuna recensione da moderare.</p>;
+  if (!reviews.length) return <Empty text="Nessuna recensione da moderare." />;
   return (
     <ul className="space-y-3">
       {reviews.map((r) => {
@@ -90,7 +109,7 @@ async function ReviewQueue() {
               <Stars value={r.voto} size="text-sm" />
               <span className="text-muted">da {r.user.nome ?? r.user.email}</span>
               {r.mesiUtilizzo != null && <span className="text-muted">· {r.mesiUtilizzo} mesi</span>}
-              {r.receipt && <span className="rounded-full bg-accent-soft px-2 text-xs text-accent">con scontrino</span>}
+              {r.receipt && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs text-ok">con scontrino</span>}
               <span
                 className={`ml-auto rounded-full px-2 py-0.5 text-xs ${r.spamScore >= 0.6 ? "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300" : r.spamScore >= 0.3 ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"}`}
               >
@@ -121,7 +140,7 @@ async function ReceiptQueue() {
     take: 30,
     include: { review: { include: { product: { select: { nome: true, brand: { select: { nome: true } } } }, user: { select: { nome: true } } } } },
   });
-  if (!receipts.length) return <p className="text-sm text-muted">Nessuno scontrino da verificare.</p>;
+  if (!receipts.length) return <Empty text="Nessuno scontrino da verificare." />;
   return (
     <ul className="space-y-4">
       {receipts.map((rc) => {
@@ -169,7 +188,7 @@ async function ProductQueue() {
     take: 30,
     include: { brand: true },
   });
-  if (!products.length) return <p className="text-sm text-muted">Nessun prodotto da verificare.</p>;
+  if (!products.length) return <Empty text="Nessun prodotto da verificare." />;
   return (
     <ul className="space-y-4">
       {products.map((p) => (
@@ -229,7 +248,7 @@ async function Stats() {
         {tiles.map(([label, n]) => (
           <div key={label} className="card p-4">
             <dt className="text-xs text-muted">{label}</dt>
-            <dd className="text-2xl font-semibold">{n}</dd>
+            <dd className="mt-1 font-display text-3xl text-accent">{n}</dd>
           </div>
         ))}
       </dl>

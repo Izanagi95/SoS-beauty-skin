@@ -24,16 +24,24 @@ async function compress(file: File): Promise<File> {
 function PhotoInput({ name, label, error }: { name: string; label: string; error?: string }) {
   const [preview, setPreview] = useState<string | null>(null);
   return (
-    <label className="card flex cursor-pointer flex-col items-center justify-center gap-2 p-4 text-center text-sm">
+    <label
+      className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 p-3 text-center text-sm transition-colors ${preview ? "border-ok/40 bg-surface" : "border-dashed border-border bg-surface hover:border-accent/60 hover:bg-accent-soft/40"}`}
+    >
       {preview ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview} alt="" className="h-32 w-full rounded-lg object-contain" />
+        <img src={preview} alt="" className="h-36 w-full rounded-xl bg-white object-contain" />
       ) : (
-        <span className="flex h-32 items-center text-muted">
-          <Icon name="camera" className="h-9 w-9" />
+        <span className="flex h-36 items-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <Icon name="camera" className="h-6 w-6" />
+          </span>
         </span>
       )}
-      <span className="font-medium">{label}</span>
+      <span className="inline-flex items-center gap-1 font-medium">
+        {preview && <Icon name="check" className="text-ok" />}
+        {label}
+      </span>
+      <span className="text-xs text-muted">{preview ? "Tocca per cambiarla" : "Scatta o scegli"}</span>
       <input
         name={name}
         type="file"
@@ -64,9 +72,11 @@ export function AddProductForm({ ean }: { ean: string }) {
   return (
     <form action={action} className="mt-6 space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <PhotoInput name="fronte" label="Foto fronte" error={fe.fronte} />
-        <PhotoInput name="retro" label="Foto retro (ingredienti)" error={fe.retro} />
+        <PhotoInput name="fronte" label="Fronte" error={fe.fronte} />
+        <PhotoInput name="retro" label="Retro" error={fe.retro} />
       </div>
+      <p className="text-xs text-muted">Sul retro inquadra bene la lista degli ingredienti.</p>
+      <div className="card space-y-4 p-5">
       <label className="block">
         <span className="label">Brand</span>
         <input name="brand" required className="input" />
@@ -86,12 +96,13 @@ export function AddProductForm({ ean }: { ean: string }) {
         <span className="label">Ingredienti (facoltativo)</span>
         <textarea name="ingredienti" rows={3} className="input" placeholder="Se vuoi, copiali dal retro" />
       </label>
+      </div>
       {state.error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {state.error}
         </p>
       )}
-      <button disabled={pending} className="btn-primary w-full">
+      <button disabled={pending} className="btn-primary w-full !py-3">
         {pending ? "Caricamento…" : "Invia prodotto"}
       </button>
     </form>
