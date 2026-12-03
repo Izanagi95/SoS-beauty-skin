@@ -74,7 +74,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, className = "h-4 w-4", ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {
+export function Icon({ name, className = "", ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {
+  // Misura predefinita se la classe passata non ne indica una (es. solo un colore)
+  if (!/(^|\s)h-/.test(className)) className = `h-4 w-4 ${className}`;
   return (
     <svg
       viewBox="0 0 24 24"

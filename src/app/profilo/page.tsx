@@ -12,9 +12,17 @@ export const metadata: Metadata = { title: "Il mio profilo", robots: { index: fa
 
 const STATO = {
   in_attesa: { label: "In moderazione", cls: "bg-warn-soft text-warn" },
-  approvata: { label: "Pubblicata", cls: "bg-accent-soft text-accent" },
+  approvata: { label: "Pubblicata", cls: "bg-ok-soft text-ok" },
   rifiutata: { label: "Non pubblicata", cls: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300" },
 } as const;
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="status" className="mb-6 flex items-start gap-2 rounded-xl bg-ok-soft p-3 text-sm text-ok">
+      <Icon name="check" className="mt-0.5" /> {children}
+    </p>
+  );
+}
 
 export default async function ProfilePage(props: PageProps<"/profilo">) {
   const sp = await props.searchParams;
@@ -28,85 +36,146 @@ export default async function ProfilePage(props: PageProps<"/profilo">) {
     }),
     prisma.product.findMany({ where: { creatoDa: user.id }, orderBy: { creatoIl: "desc" } }),
   ]);
+  const nome = profile.nome ?? "";
+  const verificate = reviews.filter((r) => r.verificata).length;
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-6">
-      {sp.inviata && (
-        <p role="status" className="mb-4 rounded-xl bg-accent-soft p-3 text-sm text-accent">
-          Grazie! La recensione è in moderazione e sarà pubblicata dopo la verifica.
-        </p>
-      )}
-      {sp.prodotto && (
-        <p role="status" className="mb-4 rounded-xl bg-accent-soft p-3 text-sm text-accent">
-          Grazie! Il prodotto sarà pubblicato dopo la verifica.
-        </p>
-      )}
+    <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
+      {sp.inviata && <Notice>Grazie! La recensione è in moderazione e sarà pubblicata dopo la verifica.</Notice>}
+      {sp.prodotto && <Notice>Grazie! Il prodotto sarà pubblicato dopo la verifica.</Notice>}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Ciao {profile.nome ?? ""}</h1>
-          <p className="text-sm text-muted">{user.email}</p>
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-soft font-display text-xl text-accent"
+        >
+          {nome.charAt(0).toUpperCase() || "?"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl leading-tight font-medium break-words sm:text-3xl">Ciao {nome}</h1>
+          <p className="truncate text-sm text-muted">{user.email}</p>
         </div>
         <form action={signOut}>
           <button className="btn-secondary">Esci</button>
         </form>
       </div>
 
-      <section className="card mt-6 p-5">
-        <p className="text-3xl font-semibold text-accent">{profile.punti} punti</p>
-        <p className="mt-1 text-xs text-muted">
-          +{POINTS.recensioneApprovata} per recensione pubblicata · +{POINTS.scontrinoVerificato} per scontrino
-          verificato · +{POINTS.prodottoApprovato} per prodotto aggiunto
-        </p>
-        <ul className="mt-4 flex flex-wrap gap-2">
+      <section aria-label="I tuoi numeri" className="mt-8 grid grid-cols-3 gap-3">
+        {[
+          { n: profile.punti, label: "punti" },
+          { n: reviews.length, label: reviews.length === 1 ? "recensione" : "recensioni" },
+          { n: verificate, label: "verificate" },
+        ].map((s) => (
+          <div key={s.label} className="card p-4 text-center">
+            <p className="font-display text-3xl text-accent">{s.n}</p>
+            <p className="mt-0.5 text-xs text-muted">{s.label}</p>
+          </div>
+        ))}
+      </section>
+
+      <section aria-labelledby="badge" className="card mt-3 p-5">
+        <h2 id="badge" className="text-lg font-medium">
+          Badge
+        </h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
           {BADGES.map((b) => {
             const has = profile.badge.includes(b.id);
             return (
               <li
                 key={b.id}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${has ? "bg-accent-soft text-accent" : "bg-border/50 text-muted line-through decoration-transparent opacity-60"}`}
-                title={has ? "Ottenuto" : "Da sbloccare"}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${has ? "bg-accent-soft text-accent" : "border border-dashed border-border text-muted"}`}
               >
-                {has && <Icon name="award" className="mr-1 h-3.5 w-3.5 align-[-2px]" />}
+                <Icon name="award" className="h-3.5 w-3.5" />
                 {b.nome}
+                <span className="sr-only">{has ? "(ottenuto)" : "(da sbloccare)"}</span>
               </li>
             );
           })}
         </ul>
+        <p className="mt-4 text-xs text-muted">
+          +{POINTS.recensioneApprovata} punti per recensione pubblicata · +{POINTS.scontrinoVerificato} per scontrino
+          verificato · +{POINTS.prodottoApprovato} per prodotto aggiunto
+        </p>
       </section>
 
-      <section className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">Le mie recensioni</h2>
+      <section aria-labelledby="mie" className="mt-10">
+        <h2 id="mie" className="text-2xl font-medium">
+          Le mie recensioni
+        </h2>
         {reviews.length === 0 && (
-          <p className="text-sm text-muted">
-            Non hai ancora scritto recensioni. <Link href="/cerca" className="text-accent underline">Cerca un prodotto</Link>.
-          </p>
+          <div className="card mt-4 flex flex-col items-center p-8 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <Icon name="pen" className="h-5 w-5" />
+            </span>
+            <p className="mt-3 font-medium">Non hai ancora scritto recensioni</p>
+            <p className="mt-1 text-sm text-muted">Inizia da un prodotto che usi ogni giorno.</p>
+            <div className="mt-4 flex gap-2">
+              <Link href="/scansiona" className="btn-secondary">
+                <Icon name="scan" /> Scansiona
+              </Link>
+              <Link href="/cerca" className="btn-primary">
+                Cerca un prodotto
+              </Link>
+            </div>
+          </div>
         )}
-        <ul className="space-y-2">
+        <ul className="mt-4 space-y-2">
           {reviews.map((r) => (
-            <li key={r.id} className="card flex flex-wrap items-center gap-2 p-3 text-sm">
-              <Link href={`/prodotto/${r.product.slug}`} className="mr-auto font-medium hover:underline">
-                {r.product.nome}
-              </Link>
-              <Stars value={r.voto} size="text-sm" />
-              {r.verificata && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs text-ok"><Icon name="verified" className="mr-1 h-3.5 w-3.5 align-[-2px]" />Verificata</span>}
-              {r.receipt?.esito === "in_attesa" && (
-                <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn">Scontrino in verifica</span>
-              )}
-              <span className={`rounded-full px-2 py-0.5 text-xs ${STATO[r.stato].cls}`}>{STATO[r.stato].label}</span>
-              <Link href={`/prodotto/${r.product.slug}/recensisci`} className="text-xs text-muted underline">
-                Modifica
-              </Link>
+            <li key={r.id} className="card p-4 text-sm">
+              <div className="flex items-start gap-3">
+                <Link href={`/prodotto/${r.product.slug}`} className="min-w-0 flex-1 font-medium hover:text-accent">
+                  <span className="line-clamp-2">{r.product.nome}</span>
+                </Link>
+                <Stars value={r.voto} size="text-sm" />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATO[r.stato].cls}`}>
+                  {STATO[r.stato].label}
+                </span>
+                {r.verificata && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-0.5 text-xs text-ok">
+                    <Icon name="verified" className="h-3.5 w-3.5" />
+                    Verificata
+                  </span>
+                )}
+                {r.receipt?.esito === "in_attesa" && (
+                  <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-xs text-warn">Scontrino in verifica</span>
+                )}
+                <Link
+                  href={`/prodotto/${r.product.slug}/recensisci`}
+                  className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-accent"
+                >
+                  <Icon name="pen" className="h-3.5 w-3.5" /> Modifica
+                </Link>
+              </div>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="mt-10 border-t border-border pt-6" aria-labelledby="privacy">
-        <h2 id="privacy" className="mb-2 text-lg font-semibold">
+      {products.length > 0 && (
+        <section aria-labelledby="aggiunti" className="mt-10">
+          <h2 id="aggiunti" className="text-2xl font-medium">
+            Prodotti che hai aggiunto
+          </h2>
+          <ul className="mt-4 space-y-2">
+            {products.map((p) => (
+              <li key={p.id} className="card flex items-center gap-2 p-4 text-sm">
+                <span className="mr-auto line-clamp-1">{p.nome}</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATO[p.stato].cls}`}>
+                  {STATO[p.stato].label}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="mt-12 border-t border-border pt-6" aria-labelledby="privacy">
+        <h2 id="privacy" className="text-lg font-medium">
           Privacy e dati
         </h2>
-        <p className="mb-3 text-sm text-muted">
+        <p className="mt-1 mb-4 text-sm text-muted">
           Gli scontrini vengono cancellati subito dopo la verifica: conserviamo solo l&apos;esito.
         </p>
         <div className="flex flex-wrap items-start gap-4">
@@ -116,20 +185,6 @@ export default async function ProfilePage(props: PageProps<"/profilo">) {
           <DeleteAccount />
         </div>
       </section>
-
-      {products.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold">Prodotti che hai aggiunto</h2>
-          <ul className="space-y-2">
-            {products.map((p) => (
-              <li key={p.id} className="card flex items-center gap-2 p-3 text-sm">
-                <span className="mr-auto">{p.nome}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs ${STATO[p.stato].cls}`}>{STATO[p.stato].label}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </main>
   );
 }

@@ -189,25 +189,50 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
 
   return (
     <div className="mt-5 space-y-4">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-black">
+      <div className="relative aspect-square overflow-hidden rounded-3xl bg-stone-950 sm:aspect-[4/3]">
         <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
         {state.kind === "scanning" && (
           <>
-            <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-white/80" />
-            <p className="absolute inset-x-0 bottom-0 bg-black/50 px-3 py-2 text-center text-xs text-white">
-              Inquadra il codice a barre oppure il nome sulla confezione
-              {labelStatus === "leggo" && " · leggo l'etichetta…"}
-            </p>
+            {/* Mirino: quattro angoli */}
+            <div aria-hidden className="pointer-events-none absolute inset-x-10 top-1/2 h-40 -translate-y-1/2">
+              {["left-0 top-0 border-l-2 border-t-2 rounded-tl-2xl", "right-0 top-0 border-r-2 border-t-2 rounded-tr-2xl", "left-0 bottom-0 border-l-2 border-b-2 rounded-bl-2xl", "right-0 bottom-0 border-r-2 border-b-2 rounded-br-2xl"].map((c) => (
+                <span key={c} className={`absolute h-8 w-8 border-white ${c}`} />
+              ))}
+            </div>
+            <div className="absolute inset-x-0 bottom-0 flex justify-center p-4">
+              <p className="inline-flex items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-xs text-white backdrop-blur">
+                {labelStatus === "leggo" && <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />}
+                {labelStatus === "leggo" ? "Leggo l'etichetta…" : "Inquadra il codice a barre o il nome"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                stopRef.current();
+                setState({ kind: "idle" });
+              }}
+              className="absolute right-3 top-3 rounded-full bg-black/50 px-3 py-1.5 text-xs text-white backdrop-blur"
+            >
+              Chiudi
+            </button>
           </>
         )}
         {state.kind !== "scanning" && (
-          <div className="absolute inset-0 flex items-center justify-center">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
             {state.kind === "cercando" ? (
-              <p className="text-white">Cerco {state.ean}…</p>
+              <p className="flex items-center gap-2 text-white">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-accent" /> Cerco {state.ean}…
+              </p>
             ) : (
-              <button onClick={start} className="btn-primary">
-                Avvia fotocamera
-              </button>
+              <>
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-white">
+                  <Icon name="scan" className="h-7 w-7" />
+                </span>
+                <p className="max-w-60 text-sm text-white/70">Codice a barre o nome sulla confezione, anche se è aperta</p>
+                <button onClick={start} className="btn-primary !px-6 !py-3">
+                  <Icon name="camera" /> Avvia fotocamera
+                </button>
+              </>
             )}
           </div>
         )}
@@ -215,7 +240,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
 
       {candidates.length > 0 && (
         <section aria-live="polite" className="card p-3">
-          <h2 className="px-1 text-sm font-medium">È uno di questi?</h2>
+          <h2 className="px-2 pt-1 text-lg font-medium">È uno di questi?</h2>
           <ul className="mt-2 space-y-1">
             {candidates.map((c) => (
               <li key={c.slug}>
@@ -226,14 +251,19 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                 >
                   {c.immagineUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.immagineUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
+                    <img src={c.immagineUrl} alt="" className="h-12 w-12 rounded-lg bg-white object-contain" />
                   ) : (
-                    <span className="h-10 w-10 rounded-lg bg-background" />
+                    <span className="h-12 w-12 rounded-lg bg-accent-soft" />
                   )}
-                  <span className="min-w-0 text-sm">
-                    {c.brand && <span className="block text-xs uppercase text-muted">{c.brand}</span>}
-                    <span className="block truncate">{c.nome}</span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    {c.brand && (
+                      <span className="block truncate text-xs uppercase tracking-wide text-muted">
+                        {c.brand.replace(/-/g, " ")}
+                      </span>
+                    )}
+                    <span className="block truncate font-medium">{c.nome}</span>
                   </span>
+                  <Icon name="arrowRight" className="h-4 w-4 text-muted" />
                 </Link>
               </li>
             ))}
@@ -272,7 +302,11 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         </p>
       )}
 
-      <label className="btn-secondary w-full cursor-pointer">
+      <div className="flex items-center gap-3 pt-2 text-xs text-muted">
+        <span className="h-px flex-1 bg-border" /> oppure <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <label className="btn-secondary w-full cursor-pointer !py-3">
         <Icon name="camera" /> Fotografa l&apos;etichetta
         <input
           type="file"

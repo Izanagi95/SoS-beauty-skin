@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
+import { ProductImage } from "@/components/ProductImage";
 import { ReviewForm } from "./ReviewForm";
 import { Icon } from "@/components/Icon";
 
@@ -20,18 +21,25 @@ export default async function WriteReviewPage(props: PageProps<"/prodotto/[slug]
   });
 
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-6">
-      <Link href={`/prodotto/${slug}`} className="inline-flex items-center gap-1 text-sm text-muted hover:underline">
-        <Icon name="arrowLeft" /> {product.brand?.nome} {product.nome}
+    <main className="mx-auto w-full max-w-xl px-4 py-6 sm:py-10">
+      <Link href={`/prodotto/${slug}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground">
+        <Icon name="arrowLeft" /> Torna al prodotto
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold">{existing ? "Modifica la tua recensione" : "Scrivi una recensione"}</h1>
-      <p className="mt-1 text-sm text-muted">
-        Ogni recensione viene letta da una persona prima della pubblicazione. Con lo scontrino ottieni il badge
-        &quot;Acquisto verificato&quot; e più punti.
-      </p>
+      <h1 className="mt-3 text-3xl font-medium">{existing ? "Modifica la tua recensione" : "Scrivi una recensione"}</h1>
+
+      <div className="card mt-5 flex items-center gap-4 p-3">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white">
+          <ProductImage src={product.immagineUrl} alt="" size={64} />
+        </span>
+        <div className="min-w-0">
+          {product.brand && <p className="eyebrow truncate">{product.brand.nome.replace(/-/g, " ")}</p>}
+          <p className="line-clamp-2 font-medium">{product.nome}</p>
+        </div>
+      </div>
+
       {existing && (
-        <p className="mt-3 rounded-xl bg-warn-soft p-3 text-sm text-warn">
-          Salvando le modifiche la recensione tornerà in moderazione.
+        <p className="mt-4 flex gap-2 rounded-xl bg-warn-soft p-3 text-sm text-warn">
+          <Icon name="alert" className="mt-0.5" /> Salvando le modifiche la recensione tornerà in moderazione.
         </p>
       )}
       <ReviewForm
