@@ -60,11 +60,42 @@ Due modi, scelti marca per marca in `BRAND_SITES` (`scripts/import-siti-brand.ts
   | SK-II | [sk-ii.com](https://sk-ii.com) | Shopify | JP | 17 |
   | FANCL | [fancl.com](https://fancl.com) | Shopify | JP | 22 |
   | Decorté | [decortecosmetics.com](https://decortecosmetics.com) | Shopify | JP | 76 |
-  | Shiseido | [www.shiseido.com/us](https://www.shiseido.com/us/en/) | Sitemap + JSON-LD | JP | 69 (44 con codice a barre) |
+  | Holika Holika | [holikaholika.com](https://holikaholika.com) | Shopify | KR | 35 |
+  | Tonymoly | [tonymoly.us](https://tonymoly.us) | Shopify | KR | 118 |
+  | Nature Republic | [naturerepublic.us](https://naturerepublic.us) | Shopify | KR | 51 |
+  | Pyunkang Yul | [pyunkangyulglobal.com](https://pyunkangyulglobal.com) | Shopify | KR | 72 |
+  | It's Skin | [itsskin.us](https://itsskin.us) | Shopify | KR | 6 |
+  | Whamisa | [whamisa.com](https://whamisa.com) | Shopify | KR | 33 |
+  | Abib | [en.abib.com](https://en.abib.com) | Shopify | KR | 73 |
+  | Rovectin | [rovectin.com](https://rovectin.com) | Shopify | KR | 28 |
+  | Beplain | [beplainglobal.com](https://beplainglobal.com) | Shopify | KR | 14 |
+  | Cell Fusion C | [cellfusionc.com](https://cellfusionc.com) | Shopify | KR | 37 |
+  | CNP | [cnpusa.com](https://cnpusa.com) | Shopify | KR | 5 |
+  | Kaine | [kaine.com](https://kaine.com) | Shopify | KR | 18 |
+  | Papa Recipe | [paparecipeglobal.com](https://paparecipeglobal.com) | Shopify | KR | 54 |
+  | Tiam | [tiamglobal.com](https://tiamglobal.com) | Shopify | KR | 26 |
+  | By Wishtrend | [bywishtrend.com](https://bywishtrend.com) | Shopify | KR | 16 |
+  | Sungboon Editor | [sungbooneditor.com](https://sungbooneditor.com) | Shopify | KR | 43 |
+  | Banobagi | [banobagiskin.com](https://banobagiskin.com) | Shopify | KR | 16 |
+  | SNP | [snpbeauty.com](https://snpbeauty.com) | Shopify | KR | 22 |
+  | Dr. Different | [drdifferent.us](https://drdifferent.us) | Shopify | KR | 11 |
+  | Aprilskin | [aprilskin.us](https://aprilskin.us) | Shopify | KR | 22 |
+  | Arencia | [arencia.us](https://arencia.us) | Shopify | KR | 27 |
+  | Cos De BAHA | [cosdebaha.com](https://cosdebaha.com) | Shopify | KR | 28 |
+  | Dermafirm | [dermafirmusa.com](https://dermafirmusa.com) | Shopify | KR | 116 |
+  | Innisfree | [us.innisfree.com](https://us.innisfree.com) | Shopify | KR | 42 |
+  | Laneige | [us.laneige.com](https://us.laneige.com) | Shopify | KR | 29 |
+  | Sekkisei | [sekkiseibeauty.com](https://sekkiseibeauty.com) | Shopify | JP | 50 |
+  | Koh Gen Do | [kohgendocosmetics.com](https://kohgendocosmetics.com) | Shopify | JP | 34 |
+  | Lululun | [lululunusa.com](https://lululunusa.com) | Shopify | JP | 18 |
+  | Sana | [sanausa.com](https://sanausa.com) | Shopify | JP | 6 |
+  | Dr. Jart+ | [drjart.com](https://drjart.com) | Sitemap + JSON-LD | KR | 77 |
+  | Coxir | [coxir.com](https://coxir.com) | Sitemap + JSON-LD | KR | 36 |
+  | Shiseido | [www.shiseido.com](https://www.shiseido.com) | Sitemap + JSON-LD | JP | 69 (44 con codice a barre) |
   | Bioré | [us.biore.com](https://us.biore.com) | Sitemap + JSON-LD | JP | 14 (14 con codice a barre) |
   | Curél | [us.curel.com](https://us.curel.com) | Sitemap + JSON-LD | JP | 17 (16 con codice a barre) |
 
-  \* Conteggio del 3 dicembre 2026, dopo i filtri: 1483 prodotti da 33 marche (25 coreane, 8 giapponesi), di cui 74 con codice a barre. Cambia a ogni import, perché i cataloghi delle marche cambiano.
+  \* Conteggio del 3 dicembre 2026, dopo i filtri: 2646 prodotti da 64 marche (52 coreane, 12 giapponesi), di cui 74 con codice a barre. Cambia a ogni import, perché i cataloghi delle marche cambiano.
 - **Normalizzazione:** `src/lib/catalog/shopify.ts`, gli stessi filtri per entrambi i metodi.
   - Scarta set, duo, kit, omaggi, campioncini, accessori, merchandising e trucco.
   - Pulisce i titoli dalle promozioni (`[BOGO]`, `TOP 4 |`, `(+ Free Gift)`), dalle emoji, dai formati (`50ml`, `3.38 fl.oz.`), dalle tonalità (`No. 17`) e dai suffissi regionali (`- EU`).
@@ -74,12 +105,16 @@ Due modi, scelti marca per marca in `BRAND_SITES` (`scripts/import-siti-brand.ts
   - Prende gli ingredienti solo se la descrizione contiene una vera lista INCI, cosa che succede di rado.
 - **Cosa manca:** i negozi Shopify **non pubblicano il codice a barre**. Per questo questi prodotti si trovano con la ricerca, ma la prima scansione non li riconosce. Quando un utente scansiona un codice sconosciuto, l'app propone i prodotti già in catalogo, e l'utente può collegarlo con "È questo?". Da quel momento il codice è riconosciuto per tutti.
 - **Aggiornamento:** `npm run import:siti-brand` (opzioni `--brand <slug>` e `--dry`). È idempotente: aggiorna per codice a barre o per slug. Fa pause tra le richieste e aspetta se il sito risponde 429. Shiseido, Bioré e Curél leggono una pagina alla volta e richiedono qualche minuto ciascuno.
+- **Come sono state trovate le marche:** partendo da una lista di circa 230 marche coreane e giapponesi, uno script ha provato per ognuna i domini più probabili (`marca.com`, `marca.us`, `marcaglobal.com`, `us.marca.com`, `marca.co.kr`, `marca.jp`…). Per ogni dominio ha cercato un catalogo Shopify o una sitemap con dati strutturati. Poi i siti trovati sono stati controllati a mano: marca giusta, solo skincare, nomi in inglese.
 - **Siti provati e scartati:**
-  - **Bloccano le richieste automatiche** (errore 429 da Cloudflare sulle pagine prodotto, anche andando piano). Non li forziamo: Laneige, Innisfree, Sulwhasoo (us.*, gruppo Amorepacific), Abib (en.abib.com).
+  - **Bloccano le pagine prodotto** (errore 429 da Cloudflare anche andando piano): Sulwhasoo. Di Laneige, Innisfree e Abib prendiamo solo il catalogo `/products.json`, che risponde; le pagine prodotto non le apriamo.
   - **`robots.txt` vieta tutto:** Purito, Some By Mi (sito in inglese), rom&nd (sito globale).
-  - **Solo in coreano**, con negozio cafe24 e senza codici a barre: Some By Mi, Laneige, Innisfree, Pyunkang Yul e Abib (siti coreani). I nomi in coreano non si troverebbero cercando in italiano o in inglese.
-  - **Nessun catalogo leggibile** (niente sitemap prodotti o dati strutturati): Isntree, Goodal, Kosé, Kanebo, Rohto/Hada Labo JP, Canmake, Clé de Peau, Anessa, IPSA, Sana.
-  - **Altro:** Biodance (negozio europeo con pagine promozionali in più lingue), Tatcha e SeoulCeuticals (marche americane), MUJI (non solo skincare).
+  - **Solo in coreano**, senza codici a barre: Some By Mi, Aestura, Ongredients, Muldream, Esfolio (siti coreani). I nomi in coreano non si troverebbero cercando in italiano o in inglese.
+  - **Nessun catalogo leggibile** (niente sitemap prodotti o dati strutturati): Isntree, Goodal, Kanebo, Rohto/Hada Labo JP, Clé de Peau, Anessa, IPSA.
+  - **Dominio di un'altra azienda:** Senka (senka.com è un negozio di alimentari giapponese), Espoir (moda), Ample N, Elixir, Haba, Awake, Dew, Paul & Joe, Anna Sui, Kosé (koseglobal.com è un negozio vuoto).
+  - **Quasi solo trucco, capelli o corpo:** Canmake, Dasique, fwee, Unleashia, Dear Dahlia, Unove, Kundal, Diane. Anche JM Solution e Allie (0–3 prodotti utili).
+  - **Marche americane o negozi multimarca:** Tatcha, Glow Recipe, Peach & Lily, Krave Beauty, Then I Met You, Soko Glam, Obagi, SeoulCeuticals.
+  - **Altro:** Biodance (negozio europeo con pagine promozionali in più lingue), MUJI (non solo skincare).
 - **Attenzione:**
   - Prima di aggiungere una marca, controlla che il suo `robots.txt` e i suoi termini d'uso non vietino la raccolta automatica.
   - Se una marca chiede la rimozione: toglila da `BRAND_SITES` e cancella i suoi prodotti con `fonte = 'sito_brand'`.
