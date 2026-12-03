@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { Client } from "pg";
 
 /**
  * Flussi principali. Richiedono: database locale con catalogo importato e login di sviluppo
@@ -43,7 +44,39 @@ test("scansione: codice inserito a mano non presente → invito ad aggiungerlo",
   await page.goto("/scansiona");
   await page.getByLabel("Codice a barre").fill("4006381333931");
   await page.getByRole("button", { name: "Cerca", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Aggiungilo con 2 foto" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("link", { name: "Aggiungilo con 2 foto" })).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+test("scansione: codice sconosciuto collegato a un prodotto del catalogo senza codice", async ({
+  page,
+}) => {
+  // Prodotto come quelli importati dai siti brand: in catalogo ma senza codice a barre
+  const db = new Client({
+    connectionString:
+      process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:54329/postgres",
+  });
+  await db.connect();
+  const slug = "e2e-link-zzqx-serum";
+  const ean = "4006381333948";
+  await db.query(`DELETE FROM products WHERE slug = $1 OR ean = $2`, [slug, ean]);
+  await db.query(
+    `INSERT INTO products (id, nome, slug, search_text, fonte, stato) VALUES (gen_random_uuid(), 'Zzqx Glow Serum', $1, 'zzqx glow serum', 'sito_brand', 'approvata')`,
+    [slug],
+  );
+  try {
+    await login(page, "linker@test.local", "/scansiona");
+    await page.getByLabel("Codice a barre").fill(ean);
+    await page.getByRole("button", { name: "Cerca", exact: true }).click();
+    await page.getByLabel("È già nel catalogo con un altro nome?").fill("zzqx glow");
+    await page.getByRole("button", { name: /Zzqx Glow Serum/ }).click();
+    await page.waitForURL(`**/prodotto/${slug}`);
+    await expect(page.getByText(`EAN ${ean}`)).toBeVisible();
+  } finally {
+    await db.query(`DELETE FROM products WHERE slug = $1`, [slug]);
+    await db.end();
+  }
 });
 
 test("scansione: codice non valido", async ({ page }) => {
@@ -53,7 +86,9 @@ test("scansione: codice non valido", async ({ page }) => {
   await expect(page.getByText("Codice non valido")).toBeVisible();
 });
 
-test("riconoscimento dall'etichetta: foto di una confezione → prodotto proposto", async ({ page }) => {
+test("riconoscimento dall'etichetta: foto di una confezione → prodotto proposto", async ({
+  page,
+}) => {
   test.setTimeout(120_000); // la prima volta il browser scarica il modello OCR
   const productPath = await firstProductPath(page);
   await page.goto(productPath);
@@ -68,7 +103,9 @@ test("riconoscimento dall'etichetta: foto di una confezione → prodotto propost
   const label = await page.screenshot({ type: "jpeg" });
 
   await page.goto("/scansiona");
-  await page.locator('input[type="file"]').setInputFiles({ name: "etichetta.jpg", mimeType: "image/jpeg", buffer: label });
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "etichetta.jpg", mimeType: "image/jpeg", buffer: label });
   const proposta = page.locator(`a[href="${productPath}"]`, { hasText: nome });
   await expect(proposta.first()).toBeVisible({ timeout: 90_000 });
   await proposta.first().click();
@@ -80,7 +117,9 @@ test("le pagine protette chiedono l'accesso", async ({ page }) => {
   await expect(page).toHaveURL(/\/accedi\?next=%2Fprofilo/);
 });
 
-test("recensione con scontrino → moderazione admin → pubblicata e verificata", async ({ browser }) => {
+test("recensione con scontrino → moderazione admin → pubblicata e verificata", async ({
+  browser,
+}) => {
   const userCtx = await browser.newContext();
   const user = await userCtx.newPage();
   const productPath = await firstProductPath(user);
@@ -140,7 +179,9 @@ test("sicurezza: un file HTML spacciato per immagine viene rifiutato", async ({ 
   const productPath = await firstProductPath(page);
   await login(page, `upload-${Date.now()}@test.local`, `${productPath}/recensisci`);
   await page.getByRole("radio", { name: "3 stelle" }).click();
-  await page.getByLabel("La tua esperienza").fill("Testo di prova abbastanza lungo per superare la validazione minima.");
+  await page
+    .getByLabel("La tua esperienza")
+    .fill("Testo di prova abbastanza lungo per superare la validazione minima.");
   await page.getByLabel(/Scontrino/).setInputFiles({
     name: "scontrino.png",
     mimeType: "image/png",
@@ -150,7 +191,10 @@ test("sicurezza: un file HTML spacciato per immagine viene rifiutato", async ({ 
   await expect(page.getByText("Il file non è un'immagine valida")).toBeVisible();
 });
 
-test("sicurezza: header HTTP e nomi pubblici non derivati dall'email", async ({ page, request }) => {
+test("sicurezza: header HTTP e nomi pubblici non derivati dall'email", async ({
+  page,
+  request,
+}) => {
   const res = await request.get("/come-funziona");
   expect(res.headers()["x-frame-options"]).toBe("DENY");
   expect(res.headers()["x-content-type-options"]).toBe("nosniff");

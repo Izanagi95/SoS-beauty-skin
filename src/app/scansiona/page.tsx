@@ -4,7 +4,8 @@ import { Scanner } from "./Scanner";
 
 export const metadata: Metadata = {
   title: "Scansiona un prodotto",
-  description: "Inquadra il codice a barre o l'etichetta per vedere subito recensioni verificate, pro e contro.",
+  description:
+    "Inquadra il codice a barre o l'etichetta per vedere subito recensioni verificate, pro e contro.",
 };
 
 export default function ScanPage() {

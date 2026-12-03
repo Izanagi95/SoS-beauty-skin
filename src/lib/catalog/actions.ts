@@ -49,8 +49,10 @@ export async function addProduct(_: AddProductState, form: FormData): Promise<Ad
 
   const fronte = form.get("fronte");
   const retro = form.get("retro");
-  if (!(fronte instanceof File) || fronte.size === 0) return { fieldErrors: { fronte: "Serve la foto frontale" } };
-  if (!(retro instanceof File) || retro.size === 0) return { fieldErrors: { retro: "Serve la foto del retro" } };
+  if (!(fronte instanceof File) || fronte.size === 0)
+    return { fieldErrors: { fronte: "Serve la foto frontale" } };
+  if (!(retro instanceof File) || retro.size === 0)
+    return { fieldErrors: { retro: "Serve la foto del retro" } };
 
   if (d.ean) {
     const exists = await prisma.product.findUnique({ where: { ean: d.ean } });
@@ -98,4 +100,39 @@ export async function addProduct(_: AddProductState, form: FormData): Promise<Ad
   });
 
   redirect("/profilo?prodotto=1");
+}
+
+export type LinkBarcodeResult =
+  { ok: true; slug: string } | { ok: false; error: string; login?: boolean };
+
+/**
+ * "È questo?": collega un codice a barre scansionato a un prodotto del catalogo che non ne ha
+ * (tipicamente importato da un sito brand, che non pubblica i codici).
+ */
+export async function linkBarcode(rawEan: string, slug: string): Promise<LinkBarcodeResult> {
+  const user = await getCurrentUser();
+  if (!user)
+    return { ok: false, error: "Accedi per collegare il codice al prodotto.", login: true };
+  if (!rateLimit(`link-ean:${user.id}`, 20, 60 * 60_000)) {
+    return { ok: false, error: "Troppi collegamenti in poco tempo. Riprova più tardi." };
+  }
+  const ean = cleanEan(rawEan);
+  if (!isValidEan(ean)) return { ok: false, error: "Codice a barre non valido." };
+
+  const taken = await prisma.product.findUnique({
+    where: { ean },
+    select: { slug: true, stato: true },
+  });
+  if (taken)
+    return taken.stato === "approvata"
+      ? { ok: true, slug: taken.slug }
+      : { ok: false, error: "Codice già in verifica." };
+
+  // Solo prodotti approvati e ancora senza codice: non si sovrascrive mai un codice esistente
+  const { count } = await prisma.product.updateMany({
+    where: { slug, ean: null, stato: "approvata" },
+    data: { ean, eanCollegatoDa: user.id },
+  });
+  if (count === 0) return { ok: false, error: "Questo prodotto ha già un codice a barre." };
+  return { ok: true, slug };
 }

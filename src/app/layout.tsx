@@ -45,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <a className="underline" href="https://world.openbeautyfacts.org" rel="noopener">
               Open Beauty Facts
             </a>{" "}
-            (ODbL).{" "}
+            (ODbL), dai siti ufficiali delle marche e dalla community.{" "}
             <a className="underline" href="/come-funziona">
               Come verifichiamo le recensioni
             </a>

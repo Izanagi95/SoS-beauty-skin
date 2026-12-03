@@ -7,6 +7,7 @@ import { track } from "@/lib/analytics";
 import { cleanEan, isValidEan } from "@/lib/catalog/ean";
 import { readLabel, toJpeg, type Candidate } from "./label-reader";
 import { Icon } from "@/components/Icon";
+import { LinkBarcode } from "./LinkBarcode";
 
 type State =
   | { kind: "idle" }
@@ -121,7 +122,9 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         });
         video.srcObject = stream;
         await video.play();
-        const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+        const detector = new window.BarcodeDetector({
+          formats: ["ean_13", "ean_8", "upc_a", "upc_e"],
+        });
         stopRef.current = () => {
           active = false;
           stream.getTracks().forEach((t) => t.stop());
@@ -194,15 +197,27 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         {state.kind === "scanning" && (
           <>
             {/* Mirino: quattro angoli */}
-            <div aria-hidden className="pointer-events-none absolute inset-x-10 top-1/2 h-40 -translate-y-1/2">
-              {["left-0 top-0 border-l-2 border-t-2 rounded-tl-2xl", "right-0 top-0 border-r-2 border-t-2 rounded-tr-2xl", "left-0 bottom-0 border-l-2 border-b-2 rounded-bl-2xl", "right-0 bottom-0 border-r-2 border-b-2 rounded-br-2xl"].map((c) => (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-10 top-1/2 h-40 -translate-y-1/2"
+            >
+              {[
+                "left-0 top-0 border-l-2 border-t-2 rounded-tl-2xl",
+                "right-0 top-0 border-r-2 border-t-2 rounded-tr-2xl",
+                "left-0 bottom-0 border-l-2 border-b-2 rounded-bl-2xl",
+                "right-0 bottom-0 border-r-2 border-b-2 rounded-br-2xl",
+              ].map((c) => (
                 <span key={c} className={`absolute h-8 w-8 border-white ${c}`} />
               ))}
             </div>
             <div className="absolute inset-x-0 bottom-0 flex justify-center p-4">
               <p className="inline-flex items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-xs text-white backdrop-blur">
-                {labelStatus === "leggo" && <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />}
-                {labelStatus === "leggo" ? "Leggo l'etichetta…" : "Inquadra il codice a barre o il nome"}
+                {labelStatus === "leggo" && (
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+                )}
+                {labelStatus === "leggo"
+                  ? "Leggo l'etichetta…"
+                  : "Inquadra il codice a barre o il nome"}
               </p>
             </div>
             <button
@@ -228,7 +243,9 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                 <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-white">
                   <Icon name="scan" className="h-7 w-7" />
                 </span>
-                <p className="max-w-60 text-sm text-white/70">Codice a barre o nome sulla confezione, anche se è aperta</p>
+                <p className="max-w-60 text-sm text-white/70">
+                  Codice a barre o nome sulla confezione, anche se è aperta
+                </p>
                 <button onClick={start} className="btn-primary !px-6 !py-3">
                   <Icon name="camera" /> Avvia fotocamera
                 </button>
@@ -251,7 +268,11 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                 >
                   {c.immagineUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.immagineUrl} alt="" className="h-12 w-12 rounded-lg bg-white object-contain" />
+                    <img
+                      src={c.immagineUrl}
+                      alt=""
+                      className="h-12 w-12 rounded-lg bg-white object-contain"
+                    />
                   ) : (
                     <span className="h-12 w-12 rounded-lg bg-accent-soft" />
                   )}
@@ -272,14 +293,17 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       )}
       {labelStatus === "nessuno" && candidates.length === 0 && state.kind !== "scanning" && (
         <p className="card p-4 text-sm">
-          Non ho riconosciuto il prodotto dalla foto. Prova con il nome scritto più vicino e ben illuminato, oppure{" "}
+          Non ho riconosciuto il prodotto dalla foto. Prova con il nome scritto più vicino e ben
+          illuminato, oppure{" "}
           <Link href="/cerca" className="text-accent underline">
             cercalo per nome
           </Link>
           .
         </p>
       )}
-      {labelStatus === "errore" && <p className="text-sm text-muted">Lettura etichetta: {labelError}</p>}
+      {labelStatus === "errore" && (
+        <p className="text-sm text-muted">Lettura etichetta: {labelError}</p>
+      )}
 
       {state.kind === "errore" && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -294,6 +318,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           <Link href={`/aggiungi?ean=${state.ean}`} className="btn-primary mt-3">
             Aggiungilo con 2 foto
           </Link>
+          <LinkBarcode ean={state.ean} />
         </div>
       )}
       {state.kind === "in_attesa" && (

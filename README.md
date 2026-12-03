@@ -11,6 +11,7 @@ npm install
 npm run db:local          # Postgres locale su :54329 (lascialo aperto in un terminale)
 npx prisma migrate deploy
 npm run import:obf        # importa prodotti skincare da Open Beauty Facts
+npm run import:siti-brand # K-beauty e J-beauty dai siti ufficiali delle marche
 npm run seed:demo         # facoltativo: utenti e recensioni finte
 npm run dev
 ```
@@ -18,6 +19,8 @@ npm run dev
 Copia `.env.example` in `.env` e usa `postgresql://postgres:postgres@localhost:54329/postgres` per `DATABASE_URL` e `DIRECT_URL`.
 
 Senza Supabase l'accesso è in **modalità sviluppo**: basta un'email qualsiasi. Metti la tua email in `ADMIN_EMAILS` per vedere `/admin`.
+
+Da dove vengono i dati prodotto, licenze e aggiornamento: [FONTI_DATI.md](FONTI_DATI.md).
 
 ## Variabili d'ambiente
 
@@ -43,6 +46,7 @@ Senza Supabase l'accesso è in **modalità sviluppo**: basta un'email qualsiasi.
 | `npm run test:e2e` | Playwright: build di produzione + flussi completi (serve il DB locale con catalogo) |
 | `npm run lint`, `npm run typecheck` | Controlli statici |
 | `npm run import:obf -- --pages 10` | Import da API OBF (limitato a ~10 pagine). Per tutto il catalogo scarica l'export CSV in `data/` e usa `-- --file data/en.openbeautyfacts.org.products.csv.gz` (opzioni `--country italy`, `--dry`) |
+| `npm run import:siti-brand` | Import dai negozi Shopify ufficiali di marche coreane e giapponesi (opzioni `--brand <slug>`, `--dry`). Vedi [FONTI_DATI.md](FONTI_DATI.md) |
 | `npm run summaries` | Rigenera tutti i riassunti IA |
 | `npm run seed:demo` / `-- --clean` | Aggiunge / rimuove dati demo |
 | `npm run cleanup:receipts` (`-- --dry`) | Cancella i file di scontrini già moderati, orfani o in attesa da oltre 90 giorni. Da eseguire ogni giorno in produzione |

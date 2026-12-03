@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { cleanTitle, extractIngredients, mapShopifyProduct } from "./shopify";
+
+const site = { nome: "Anua", dominio: "anua.global", paese: "KR" } as const;
+
+describe("mapShopifyProduct", () => {
+  it("mappa un singolo prodotto skincare con fonte, immagine e categoria", () => {
+    const m = mapShopifyProduct(
+      {
+        title: "Heartleaf 77 Soothing Toner",
+        handle: "heartleaf-77-soothing-toner",
+        product_type: "Toner",
+        body_html:
+          "<p>For sensitive skin.</p><p>Ingredients: Houttuynia Cordata Extract, Water, Glycerin, Butylene Glycol, Betaine</p>",
+        variants: [{ price: "21.00" }],
+        images: [{ src: "https://cdn.shopify.com/a.jpg?v=1" }],
+      },
+      site,
+    );
+    expect(m).toMatchObject({
+      nome: "Heartleaf 77 Soothing Toner",
+      slug: "anua-heartleaf-77-soothing-toner",
+      brand: { nome: "Anua", slug: "anua" },
+      categoria: "tonici",
+      immagineUrl: "https://cdn.shopify.com/a.jpg?v=1&width=600",
+      fonteUrl: "https://anua.global/products/heartleaf-77-soothing-toner",
+      senzaProfumo: true,
+    });
+    expect(m?.tags).toContain("pelle-sensibile");
+    expect(m?.ingredienti).toMatch(/^Houttuynia/);
+  });
+
+  it("scarta set, omaggi, accessori e prodotti non skincare", () => {
+    const base = { handle: "x", variants: [{ price: "10" }] };
+    for (const title of [
+      "Heartleaf Essential Duo",
+      "No.1 Korean Glass Skin Set",
+      "Fur Kerying for PDRN Serum Spray Mini",
+      "Relief Sun Duo : Original + Aqua-Fresh",
+      "Hydration Shampoo",
+      "Red Cushion Foundation",
+      "[GIFT] PDRN Pink Peptide Serum",
+      "DO NOT USE - Deep Cleansing Oil - DO NOT USE",
+      "Gipht Service Charge",
+    ])
+      expect(mapShopifyProduct({ ...base, title }, site), title).toBeNull();
+    expect(
+      mapShopifyProduct({ ...base, title: "Rich Cream", product_type: "Bundle" }, site),
+    ).toBeNull();
+    expect(
+      mapShopifyProduct({ title: "Cream", handle: "c", variants: [{ price: "0.00" }] }, site),
+    ).toBeNull();
+  });
+
+  it("riconosce essenze e fiale come sieri", () => {
+    const m = mapShopifyProduct(
+      { title: "Advanced Snail 96 Mucin Power Essence", handle: "e", variants: [{ price: "25" }] },
+      site,
+    );
+    expect(m?.categoria).toBe("sieri");
+  });
+});
+
+describe("cleanTitle", () => {
+  it("toglie promozioni, emoji e suffissi regionali", () => {
+    expect(cleanTitle("[BOGO] Zero-cast Moisturizing Finish Sunscreen")).toBe(
+      "Zero-cast Moisturizing Finish Sunscreen",
+    );
+    expect(cleanTitle("🎁 Dynasty Cream (+ Free Gift) - EU")).toBe("Dynasty Cream");
+    expect(cleanTitle("Dynasty Cream 3.38 fl.oz.(100ml)")).toBe("Dynasty Cream");
+    expect(
+      cleanTitle(
+        "BEST SELLER ON SALE | mixsoon PDRN Tinted Moisturizer No. 17 Bare 50ml",
+        "Mixsoon",
+      ),
+    ).toBe("PDRN Tinted Moisturizer");
+    expect(cleanTitle("TOP 4 | mixsoon Bean Serum 30ml", "Mixsoon")).toBe("Bean Serum");
+  });
+});
+
+describe("extractIngredients", () => {
+  it("ignora testo che non è una lista INCI", () => {
+    expect(
+      extractIngredients("<p>Formulated with gentle ingredients: it refines skin</p>"),
+    ).toBeNull();
+    expect(extractIngredients(null)).toBeNull();
+  });
+});

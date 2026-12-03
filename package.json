@@ -16,6 +16,7 @@
     "db:studio": "prisma studio",
     "db:local": "tsx scripts/dev-db.ts",
     "db:migrate:new": "prisma migrate dev --create-only",
+    "import:siti-brand": "tsx --tsconfig tsconfig.json scripts/import-siti-brand.ts",
     "import:obf": "tsx --tsconfig tsconfig.json scripts/import-obf.ts",
     "seed:demo": "tsx --tsconfig tsconfig.json scripts/seed-demo.ts",
     "summaries": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/summaries.ts",

@@ -48,16 +48,28 @@ const TONES = {
   difetti: { color: "text-warn", bg: "bg-warn-soft", icon: "alert" },
 } as const;
 
-function PointList({ title, points, tone }: { title: string; points: SummaryPoint[]; tone: keyof typeof TONES }) {
+function PointList({
+  title,
+  points,
+  tone,
+}: {
+  title: string;
+  points: SummaryPoint[];
+  tone: keyof typeof TONES;
+}) {
   const t = TONES[tone];
   return (
     <div>
-      <h3 className={`mb-3 text-xs font-semibold uppercase tracking-[0.12em] ${t.color}`}>{title}</h3>
+      <h3 className={`mb-3 text-xs font-semibold uppercase tracking-[0.12em] ${t.color}`}>
+        {title}
+      </h3>
       {points.length ? (
         <ul className="space-y-2.5 text-sm">
           {points.map((p) => (
             <li key={p.testo} className="flex gap-2.5">
-              <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${t.bg} ${t.color}`}>
+              <span
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${t.bg} ${t.color}`}
+              >
                 <Icon name={t.icon} className="h-3 w-3" />
               </span>
               <span>
@@ -99,7 +111,11 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
     brand: product.brand ? { "@type": "Brand", name: product.brand.nome } : undefined,
     aggregateRating:
       stats.total && stats.votoMedio
-        ? { "@type": "AggregateRating", ratingValue: stats.votoMedio.toFixed(1), reviewCount: stats.total }
+        ? {
+            "@type": "AggregateRating",
+            ratingValue: stats.votoMedio.toFixed(1),
+            reviewCount: stats.total,
+          }
         : undefined,
   };
 
@@ -129,12 +145,18 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
               </span>
             )}
             {product.tags.map((t) => (
-              <Link key={t} href={`/cerca?pelle=${t}`} className="rounded-full bg-accent-soft px-2.5 py-1 text-accent">
+              <Link
+                key={t}
+                href={`/cerca?pelle=${t}`}
+                className="rounded-full bg-accent-soft px-2.5 py-1 text-accent"
+              >
                 {SKIN_TYPES[t as keyof typeof SKIN_TYPES] ?? t}
               </Link>
             ))}
             {product.senzaProfumo === true && (
-              <span className="rounded-full bg-accent-soft px-2.5 py-1 text-accent">Senza profumo</span>
+              <span className="rounded-full bg-accent-soft px-2.5 py-1 text-accent">
+                Senza profumo
+              </span>
             )}
           </div>
 
@@ -147,8 +169,10 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                   <p className="mt-1 text-sm text-muted">
                     {stats.votoReale != null ? (
                       <>
-                        <span className="font-medium text-ok">{stats.verified} acquisti verificati</span> ·{" "}
-                        {stats.total} recensioni
+                        <span className="font-medium text-ok">
+                          {stats.verified} acquisti verificati
+                        </span>{" "}
+                        · {stats.total} recensioni
                       </>
                     ) : (
                       `${stats.total} recensioni · ${stats.verified} verificate`
@@ -169,19 +193,26 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             </Link>
             <ShareButton
               title={nome}
-              text={summary?.pro[0] ? `Pro: ${summary.pro[0].testo}` : "Recensioni reali su SoS Beauty Skin"}
+              text={
+                summary?.pro[0]
+                  ? `Pro: ${summary.pro[0].testo}`
+                  : "Recensioni reali su SoS Beauty Skin"
+              }
             />
           </div>
         </div>
       </section>
 
       {counterfeitWarning && (
-        <div role="alert" className="mt-8 flex gap-3 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm">
+        <div
+          role="alert"
+          className="mt-8 flex gap-3 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm"
+        >
           <Icon name="alert" className="mt-0.5 h-5 w-5 text-warn" />
           <p>
             <strong className="text-warn">Attenzione: </strong>
-            alcune recensioni recenti segnalano prodotti non originali o confezioni diverse. Acquista solo dal sito
-            ufficiale del brand o da negozi autorizzati.
+            alcune recensioni recenti segnalano prodotti non originali o confezioni diverse.
+            Acquista solo dal sito ufficiale del brand o da negozi autorizzati.
           </p>
         </div>
       )}
@@ -198,16 +229,18 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
               <PointList title="Difetti dopo mesi d'uso" points={summary.difetti} tone="difetti" />
             </div>
             <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
-              Riassunto generato dall&apos;IA da {summary.nRecensioni} recensioni approvate. Il numero indica quante
-              recensioni riportano ogni punto.
+              Riassunto generato dall&apos;IA da {summary.nRecensioni} recensioni approvate. Il
+              numero indica quante recensioni riportano ogni punto.
             </p>
           </>
         ) : stats.total >= MIN_REVIEWS_FOR_SUMMARY ? (
-          <p className="mt-2 text-sm text-muted">Il riassunto delle {stats.total} recensioni è in preparazione.</p>
+          <p className="mt-2 text-sm text-muted">
+            Il riassunto delle {stats.total} recensioni è in preparazione.
+          </p>
         ) : (
           <p className="mt-2 text-sm text-muted">
-            Il riassunto compare dopo {MIN_REVIEWS_FOR_SUMMARY} recensioni approvate (ora {stats.total}). Non
-            generiamo mai schede senza recensioni reali.
+            Il riassunto compare dopo {MIN_REVIEWS_FOR_SUMMARY} recensioni approvate (ora{" "}
+            {stats.total}). Non generiamo mai schede senza recensioni reali.
           </p>
         )}
       </section>
@@ -230,8 +263,8 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             </span>
             <p className="mt-3 font-medium">Nessuna recensione ancora</p>
             <p className="mt-1 max-w-sm text-sm text-muted">
-              Racconta com&apos;è andata dopo qualche settimana d&apos;uso: con lo scontrino la recensione diventa
-              verificata.
+              Racconta com&apos;è andata dopo qualche settimana d&apos;uso: con lo scontrino la
+              recensione diventa verificata.
             </p>
             <Link href={reviewHref} className="btn-primary mt-4">
               Scrivi la prima
@@ -253,7 +286,11 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{autore}</p>
                     <p className="text-xs text-muted">
-                      {r.creatoIl.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}
+                      {r.creatoIl.toLocaleDateString("it-IT", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
                       {r.mesiUtilizzo != null && ` · usato per ${r.mesiUtilizzo} mesi`}
                     </p>
                   </div>
@@ -270,20 +307,26 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     {r.pro && (
                       <div className="rounded-xl bg-ok-soft/60 p-3">
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-ok">Pro</dt>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-ok">
+                          Pro
+                        </dt>
                         <dd className="mt-1">{r.pro}</dd>
                       </div>
                     )}
                     {r.contro && (
                       <div className="rounded-xl bg-accent-soft/60 p-3">
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-accent">Contro</dt>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-accent">
+                          Contro
+                        </dt>
                         <dd className="mt-1">{r.contro}</dd>
                       </div>
                     )}
                   </dl>
                 )}
                 {r.user.badge.length > 0 && (
-                  <p className="mt-3 text-xs text-muted">{r.user.badge.map(badgeName).join(" · ")}</p>
+                  <p className="mt-3 text-xs text-muted">
+                    {r.user.badge.map(badgeName).join(" · ")}
+                  </p>
                 )}
               </li>
             );
@@ -315,7 +358,9 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             ))}
           </ul>
         )}
-        <p className="mt-4 mb-3 text-sm text-muted">Cerca nei negozi ufficiali e nelle catene certificate:</p>
+        <p className="mt-4 mb-3 text-sm text-muted">
+          Cerca nei negozi ufficiali e nelle catene certificate:
+        </p>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {STORES.map((s) => (
             <a
@@ -329,7 +374,12 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             </a>
           ))}
           {product.brand?.sitoUfficiale && (
-            <a href={product.brand.sitoUfficiale} rel="noopener" target="_blank" className="btn-secondary col-span-2">
+            <a
+              href={product.brand.sitoUfficiale}
+              rel="noopener"
+              target="_blank"
+              className="btn-secondary col-span-2"
+            >
               Sito ufficiale {product.brand.nome}
             </a>
           )}
@@ -340,13 +390,41 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
         <details className="card group mt-10 p-5">
           <summary className="flex cursor-pointer list-none items-center justify-between">
             <h2 className="text-2xl font-medium">Ingredienti</h2>
-            <Icon name="chevronDown" className="h-5 w-5 text-muted transition-transform group-open:rotate-180" />
+            <Icon
+              name="chevronDown"
+              className="h-5 w-5 text-muted transition-transform group-open:rotate-180"
+            />
           </summary>
           <p className="mt-4 text-sm leading-relaxed text-muted">{product.ingredienti}</p>
         </details>
       )}
 
-      {product.ean && <p className="mt-8 text-xs text-muted">EAN {product.ean}</p>}
+      <p className="mt-8 text-xs text-muted">
+        {product.ean && <>EAN {product.ean} · </>}
+        {product.fonte === "sito_brand" && product.fonteUrl ? (
+          <>
+            Dati e foto dal{" "}
+            <a
+              className="underline"
+              href={product.fonteUrl}
+              rel="noopener nofollow"
+              target="_blank"
+            >
+              sito ufficiale {product.brand?.nome ?? "della marca"}
+            </a>
+          </>
+        ) : product.fonte === "obf" ? (
+          <>
+            Dati da{" "}
+            <a className="underline" href="https://world.openbeautyfacts.org" rel="noopener">
+              Open Beauty Facts
+            </a>{" "}
+            (ODbL)
+          </>
+        ) : (
+          "Aggiunto dalla community"
+        )}
+      </p>
     </main>
   );
 }

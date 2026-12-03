@@ -10,6 +10,8 @@ datasource db {
 enum ProductSource {
   obf
   utente
+  /// Catalogo pubblico del sito ufficiale della marca
+  sito_brand
 }
 
 enum ModerationStatus {
@@ -28,6 +30,8 @@ model Brand {
   nome          String
   slug          String    @unique
   sitoUfficiale String?   @map("sito_ufficiale")
+  /// Paese della marca (ISO 3166-1 alpha-2, es. KR, JP), se noto
+  paese         String?
   products      Product[]
 
   @@map("brands")
@@ -53,6 +57,10 @@ model Product {
   searchText       String           @default("") @map("search_text")
   creatoDa         String?          @map("creato_da") @db.Uuid
   fonte            ProductSource    @default(obf)
+  /// Pagina da cui è stato preso il prodotto (sito di origine), per i prodotti importati dai siti delle marche
+  fonteUrl         String?          @unique @map("fonte_url")
+  /// Utente che ha collegato il codice a barre a un prodotto che non lo aveva (es. da sito brand)
+  eanCollegatoDa   String?          @map("ean_collegato_da") @db.Uuid
   stato            ModerationStatus @default(approvata)
   creatoIl         DateTime         @default(now()) @map("creato_il")
 

@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "images.openbeautyfacts.org" },
       { protocol: "https", hostname: "static.openbeautyfacts.org" },
+      // Foto dai negozi Shopify ufficiali delle marche (import siti brand)
+      { protocol: "https", hostname: "cdn.shopify.com" },
       { protocol: "https", hostname: "*.supabase.co" },
     ],
   },
