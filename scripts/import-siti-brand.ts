@@ -300,6 +300,18 @@ async function upsert(m: MappedSiteProduct, brandId: string, fonte: "sito_brand"
     where: { slug: m.slug },
     select: { ean: true },
   });
+  // Stessa pagina già importata con un nome diverso (es. prima della pulizia dei nomi):
+  // aggiorna quella riga e tieni il suo slug, così i link già condivisi continuano a funzionare
+  if (!current && m.fonteUrl) {
+    const same = await prisma.product.findFirst({
+      where: { fonteUrl: m.fonteUrl },
+      select: { id: true, ean: true },
+    });
+    if (same) {
+      await prisma.product.update({ where: { id: same.id }, data: { ...data, ean: same.ean ?? m.ean ?? null } });
+      return;
+    }
+  }
   const ean = current?.ean ?? m.ean ?? null;
   await prisma.product.upsert({
     where: { slug: m.slug },
@@ -341,7 +353,17 @@ async function main() {
         create: { nome: site.nome, slug, paese: site.paese, ...sito },
       });
       const fonte = site.vendor ? "rivenditore" : "sito_brand";
-      for (const m of seen.values()) await upsert(m, brand.id, fonte);
+      // Un prodotto in conflitto (stessa pagina già legata a un'altra riga) non blocca gli altri
+      let saltati = 0;
+      for (const m of seen.values()) {
+        try {
+          await upsert(m, brand.id, fonte);
+        } catch (e) {
+          saltati++;
+          console.warn(`  saltato ${m.slug}: ${(e as Error).message.split("\n").pop()}`);
+        }
+      }
+      if (saltati) console.warn(`  ${site.nome}: ${saltati} prodotti saltati per conflitti`);
     }
     totale += seen.size;
     await sleep(site.vendor ? 5000 : 2000);
