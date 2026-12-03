@@ -24,8 +24,25 @@ Servono a coprire la K-beauty e la J-beauty, che mancano su OBF.
 Molte marche coreane hanno un negozio Shopify, e Shopify pubblica il catalogo in formato JSON su `https://<dominio>/products.json`. Il `robots.txt` di questi negozi non blocca quel percorso.
 
 - **Marche e domini:** sono elencati in `BRAND_SITES` in `scripts/import-siti-brand.ts`. Ogni marca ha anche il paese di origine (`brands.paese`: `KR` o `JP`). Oggi sono:
-  - 11 marche coreane: COSRX, Beauty of Joseon, Anua, SKIN1004, Torriden, iUNIK, Mixsoon, Haruharu Wonder, AXIS-Y, Medicube, TIRTIR.
-  - 3 marche giapponesi: DHC, Hada Labo Tokyo, SK-II.
+
+  | Marca | Sito Shopify | Paese | Prodotti importati* |
+  |---|---|---|---|
+  | COSRX | [www.cosrx.com](https://www.cosrx.com) | KR | 88 |
+  | Beauty of Joseon | [beautyofjoseon.com](https://beautyofjoseon.com) | KR | 17 |
+  | Anua | [anua.global](https://anua.global) | KR | 56 |
+  | SKIN1004 | [skin1004.com](https://skin1004.com) | KR | 57 |
+  | Torriden | [torriden.us](https://torriden.us) | KR | 47 |
+  | iUNIK | [iunik.com](https://iunik.com) | KR | 34 |
+  | Mixsoon | [mixsoon.us](https://mixsoon.us) | KR | 89 |
+  | Haruharu Wonder | [haruharuwonder.com](https://haruharuwonder.com) | KR | 27 |
+  | AXIS-Y | [axis-y.com](https://axis-y.com) | KR | 29 |
+  | Medicube | [medicube.us](https://medicube.us) | KR | 90 |
+  | TIRTIR | [tirtir.us](https://tirtir.us) | KR | 48 |
+  | DHC | [www.dhccare.com](https://www.dhccare.com) | JP | 70 |
+  | Hada Labo Tokyo | [hadalabotokyo.com](https://hadalabotokyo.com) | JP | 12 |
+  | SK-II | [sk-ii.com](https://sk-ii.com) | JP | 17 |
+
+  \* Conteggio del 3 dicembre 2026, dopo i filtri. Cambia a ogni import, perché i cataloghi delle marche cambiano.
 - **Normalizzazione:** `src/lib/catalog/shopify.ts`.
   - Scarta set, duo, kit, omaggi, campioncini, accessori, merchandising e trucco.
   - Pulisce i titoli dalle promozioni (`[BOGO]`, `TOP 4 |`, `(+ Free Gift)`), dalle emoji, dai formati (`50ml`, `3.38 fl.oz.`), dalle tonalità (`No. 17`) e dai suffissi regionali (`- EU`).
