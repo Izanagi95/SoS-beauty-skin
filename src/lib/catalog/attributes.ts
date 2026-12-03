@@ -1,4 +1,5 @@
 import { normalizeQuery } from "@/lib/search/normalize";
+import { nativeBrandName } from "./native-names";
 
 export const SKIN_TYPES = {
   "pelle-grassa": "Pelle grassa",
@@ -33,7 +34,7 @@ export function detectFragranceFree(ingredienti: string | null | undefined): boo
   return !FRAGRANCE.test(ingredienti);
 }
 
-/** Testo indicizzato per la ricerca. */
+/** Testo indicizzato per la ricerca (con il nome originale della marca, se coreana o giapponese). */
 export function buildSearchText(brand: string | null | undefined, nome: string): string {
-  return normalizeQuery([brand, nome].filter(Boolean).join(" "));
+  return normalizeQuery([brand, nome, nativeBrandName(brand)].filter(Boolean).join(" "));
 }

@@ -118,7 +118,23 @@ export const BRAND_SITES: BrandSite[] = [
   },
 ];
 
-const UA = "SoSBeautySkin/0.1 (import catalogo)";
+/**
+ * Marche con il sito solo in coreano: i nomi in inglese si prendono da rivenditori internazionali
+ * su Shopify, tenendo solo i prodotti di quella marca. Fonte "rivenditore", pause più lunghe.
+ */
+const YS = "https://www.yesstyle.com/en";
+export const RESELLER_SITES: BrandSite[] = [
+  // YesStyle: pagine marca + pagine prodotto con JSON-LD (spesso con codice a barre)
+  { nome: "Aestura", dominio: "www.yesstyle.com", paese: "KR", vendor: /^aestura$/i, listaUrl: `${YS}/aestura/list.html/bpt.299_bid.328926` },
+  { nome: "Some By Mi", dominio: "www.yesstyle.com", paese: "KR", vendor: /^some ?by ?mi$/i, listaUrl: `${YS}/some-by-mi/list.html/bpt.299_bid.321384` },
+  { nome: "Ongredients", dominio: "www.yesstyle.com", paese: "KR", vendor: /^ongredients$/i, listaUrl: `${YS}/ongredients/list.html/bpt.299_bid.327661` },
+  { nome: "Esfolio", dominio: "www.yesstyle.com", paese: "KR", vendor: /^esfolio$/i, listaUrl: `${YS}/esfolio/list.html/bpt.299_bid.317576` },
+  // Negozio Shopify di un rivenditore: catalogo pubblico filtrato per marca
+  { nome: "Some By Mi", dominio: "bloomingkoco.com", paese: "KR", vendor: /^some ?by ?mi$/i },
+  { nome: "Ongredients", dominio: "bloomingkoco.com", paese: "KR", vendor: /^ongredients$/i },
+];
+
+const UA ="SoSBeautySkin/0.1 (import catalogo)";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
@@ -143,7 +159,7 @@ async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
     for (const p of fresh) seenHandles.add(p.handle!);
     yield* fresh;
     if (data.products.length < 250) return;
-    await sleep(2000);
+    await sleep(4000);
   }
 }
 
@@ -199,28 +215,50 @@ async function sitemapUrls(site: BrandSite): Promise<string[]> {
   });
 }
 
+/** Link alle pagine prodotto dalla pagina elenco della marca sul sito del rivenditore. */
+async function listUrls(site: BrandSite): Promise<string[]> {
+  const res = await fetch(site.listaUrl!, { headers: { "user-agent": BROWSER_UA } });
+  if (!res.ok) return [];
+  const origin = new URL(site.listaUrl!).origin;
+  const pids = new Set([...(await res.text()).matchAll(/\/info\.html\/pid\.(\d+)/g)].map((m) => m[1]));
+  return [...pids].map((pid) => `${origin}/en/info.html/pid.${pid}`);
+}
+
 /** Legge ogni pagina prodotto con calma e ne estrae il Product JSON-LD. */
 async function* fetchLdProducts(site: BrandSite): AsyncGenerator<MappedSiteProduct | null> {
-  const urls = await sitemapUrls(site);
-  console.log(`  ${site.nome}: ${urls.length} pagine dalla sitemap`);
-  for (const url of urls) {
-    let res: Response | null = null;
+  const urls = site.listaUrl ? await listUrls(site) : await sitemapUrls(site);
+  console.log(`  ${site.nome}: ${urls.length} pagine prodotto`);
+  let failures = 0;
+  for (const [i, url] of urls.entries()) {
+    if (i && i % 20 === 0) console.log(`  … ${i}/${urls.length}`);
+    let html: string | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {
-      res = await fetch(url, { headers: { "user-agent": BROWSER_UA, accept: "text/html" } }).catch(
-        () => null,
-      );
+      // Tempo massimo per pagina: un sito che non risponde non deve bloccare l'import
+      const res = await fetch(url, {
+        headers: { "user-agent": BROWSER_UA, accept: "text/html" },
+        signal: AbortSignal.timeout(30_000),
+      }).catch(() => null);
+      if (res?.ok) html = await res.text().catch(() => null);
       if (res?.status !== 429) break;
       await sleep(30_000 * (attempt + 1)); // il sito chiede di rallentare
     }
-    if (res?.ok) {
-      const ld = findLdProduct(await res.text());
+    if (html) {
+      failures = 0;
+      const ld = findLdProduct(html);
       yield ld ? mapLdProduct(ld, url, site) : null;
-    } else yield null;
-    await sleep(1500);
+    } else {
+      yield null;
+      // Molte pagine di fila non raggiungibili: il sito ci sta bloccando, meglio fermarsi
+      if (++failures >= 5) {
+        console.warn(`  ${site.nome}: ${failures} pagine di fila non raggiungibili, mi fermo`);
+        return;
+      }
+    }
+    await sleep(site.vendor ? 4000 : 1500); // con i rivenditori ancora più piano
   }
 }
 
-async function upsert(m: MappedSiteProduct, brandId: string) {
+async function upsert(m: MappedSiteProduct, brandId: string, fonte: "sito_brand" | "rivenditore") {
   // Codice a barre già in catalogo (es. da Open Beauty Facts): completa quel prodotto invece di duplicarlo
   if (m.ean) {
     const existing = await prisma.product.findUnique({ where: { ean: m.ean } });
@@ -256,7 +294,7 @@ async function upsert(m: MappedSiteProduct, brandId: string) {
   await prisma.product.upsert({
     where: { slug: m.slug },
     update: { ...data, ean },
-    create: { ...data, ean, slug: m.slug, fonte: "sito_brand", stato: "approvata" },
+    create: { ...data, ean, slug: m.slug, fonte, stato: "approvata" },
   });
 }
 
@@ -265,11 +303,11 @@ async function main() {
   const only = args.includes("--brand") ? args[args.indexOf("--brand") + 1] : undefined;
   const dry = args.includes("--dry");
   let totale = 0;
-  for (const site of BRAND_SITES) {
+  for (const site of [...BRAND_SITES, ...RESELLER_SITES]) {
     if (only && slugify(site.nome) !== only) continue;
     const seen = new Map<string, MappedSiteProduct>();
     let letti = 0;
-    const source = site.sitemap
+    const source = site.sitemap || site.listaUrl
       ? fetchLdProducts(site)
       : (async function* () {
           for await (const p of fetchProducts(site.dominio)) yield mapShopifyProduct(p, site);
@@ -285,20 +323,18 @@ async function main() {
     );
     if (!dry && seen.size) {
       const slug = slugify(site.nome);
+      // Con un rivenditore il sito ufficiale della marca resta quello che c'era
+      const sito = site.vendor ? {} : { sitoUfficiale: `https://${site.dominio}` };
       const brand = await prisma.brand.upsert({
         where: { slug },
-        update: { paese: site.paese, sitoUfficiale: `https://${site.dominio}` },
-        create: {
-          nome: site.nome,
-          slug,
-          paese: site.paese,
-          sitoUfficiale: `https://${site.dominio}`,
-        },
+        update: { paese: site.paese, ...sito },
+        create: { nome: site.nome, slug, paese: site.paese, ...sito },
       });
-      for (const m of seen.values()) await upsert(m, brand.id);
+      const fonte = site.vendor ? "rivenditore" : "sito_brand";
+      for (const m of seen.values()) await upsert(m, brand.id, fonte);
     }
     totale += seen.size;
-    await sleep(2000);
+    await sleep(site.vendor ? 5000 : 2000);
   }
   console.log(`Fatto: ${totale} prodotti ${dry ? "da importare" : "importati"}.`);
 }

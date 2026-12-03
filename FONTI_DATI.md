@@ -7,6 +7,7 @@ La colonna `products.fonte` dice da quale fonte arriva ogni prodotto. `products.
 |---|---|---|---|---|
 | `obf` | [Open Beauty Facts](https://world.openbeautyfacts.org) | sì | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) (dati) e CC BY-SA (foto): citare la fonte, condividere allo stesso modo | `npm run import:obf` |
 | `sito_brand` | Siti ufficiali delle marche: negozi Shopify (`/products.json`) e altri siti (sitemap + dati strutturati JSON-LD) | Shopify no, gli altri spesso sì | Dati e foto restano delle marche: li mostriamo citando la fonte con link alla pagina originale | `npm run import:siti-brand` |
+| `rivenditore` | Rivenditori internazionali (YesStyle, Blooming Koco) per le marche con il sito solo in coreano | a volte | Dati e foto del rivenditore: li mostriamo citando la fonte con link alla pagina | `npm run import:siti-brand` |
 | `utente` | Prodotti aggiunti dagli utenti (2 foto, moderati) | sì | Contenuto degli utenti, secondo i termini del sito | — |
 
 ## 1. Open Beauty Facts (`obf`)
@@ -109,7 +110,7 @@ Due modi, scelti marca per marca in `BRAND_SITES` (`scripts/import-siti-brand.ts
 - **Siti provati e scartati:**
   - **Bloccano le pagine prodotto** (errore 429 da Cloudflare anche andando piano): Sulwhasoo. Di Laneige, Innisfree e Abib prendiamo solo il catalogo `/products.json`, che risponde; le pagine prodotto non le apriamo.
   - **`robots.txt` vieta tutto:** Purito, Some By Mi (sito in inglese), rom&nd (sito globale).
-  - **Solo in coreano**, senza codici a barre: Some By Mi, Aestura, Ongredients, Muldream, Esfolio (siti coreani). I nomi in coreano non si troverebbero cercando in italiano o in inglese.
+  - **Solo in coreano**: Some By Mi, Aestura, Ongredients, Esfolio, prese con il nome inglese dai rivenditori (vedi sotto). Muldream manca: non è più su YesStyle.
   - **Nessun catalogo leggibile** (niente sitemap prodotti o dati strutturati): Isntree, Goodal, Kanebo, Rohto/Hada Labo JP, Clé de Peau, Anessa, IPSA.
   - **Dominio di un'altra azienda:** Senka (senka.com è un negozio di alimentari giapponese), Espoir (moda), Ample N, Elixir, Haba, Awake, Dew, Paul & Joe, Anna Sui, Kosé (koseglobal.com è un negozio vuoto).
   - **Quasi solo trucco, capelli o corpo:** Canmake, Dasique, fwee, Unleashia, Dear Dahlia, Unove, Kundal, Diane. Anche JM Solution e Allie (0–3 prodotti utili).
@@ -119,6 +120,21 @@ Due modi, scelti marca per marca in `BRAND_SITES` (`scripts/import-siti-brand.ts
   - Prima di aggiungere una marca, controlla che il suo `robots.txt` e i suoi termini d'uso non vietino la raccolta automatica.
   - Se una marca chiede la rimozione: toglila da `BRAND_SITES` e cancella i suoi prodotti con `fonte = 'sito_brand'`.
   - Per aggiungere un sito non Shopify basta una riga in `BRAND_SITES` con `sitemap` (e `filtroUrl` se la sitemap contiene anche pagine non di prodotto), purché le pagine prodotto abbiano JSON-LD `Product`.
+
+## 2b. Rivenditori (`rivenditore`)
+
+Per le marche che hanno il sito ufficiale solo in coreano, i prodotti si prendono da rivenditori internazionali che li vendono con il nome inglese. Si tengono solo i prodotti di quella marca (campo marca del rivenditore) e la colonna `fonte_url` punta alla pagina del rivenditore. Il sito ufficiale della marca resta quello originale.
+
+| Marca | Rivenditore | Metodo |
+|---|---|---|
+| Aestura, Some By Mi, Ongredients, Esfolio | [YesStyle](https://www.yesstyle.com) | pagina della marca → pagine prodotto con JSON-LD (una ogni 4 s, robots.txt rispettato) |
+| Some By Mi, Ongredients | [Blooming Koco](https://bloomingkoco.com) | catalogo Shopify filtrato per marca |
+
+Scartati: Soko Glam, W Cosmetics, Kiokii, Dodoskin, Boozyshop (verifica anti-bot Cloudflare o troppe richieste), Sukoshi (accesso rifiutato, robots.txt contrario all'uso per IA), Stylevana (nessun catalogo leggibile).
+
+## Nomi originali delle marche
+
+Per le marche coreane e giapponesi il testo di ricerca contiene anche il nome originale (es. 에스트라, 雪肌精, キュレル), elencati in `src/lib/catalog/native-names.ts`. Così si trovano scrivendo la marca come sulla confezione o con il testo letto dallo scanner. I nuovi import lo aggiungono da soli; per i prodotti già presenti: `npm run nomi-originali`. In coreano e giapponese la ricerca parte da 2 caratteri.
 
 ## 3. Utenti (`utente`)
 

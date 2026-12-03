@@ -6,6 +6,7 @@ import { slugify } from "./slug";
 export interface ShopifyProduct {
   title?: string;
   handle?: string;
+  vendor?: string;
   body_html?: string | null;
   product_type?: string;
   tags?: string[] | string;
@@ -20,6 +21,13 @@ export interface BrandSite {
   dominio: string;
   /** Paese della marca (ISO alpha-2) */
   paese: "KR" | "JP";
+  /**
+   * Negozio di un rivenditore (non della marca): `dominio` è il rivenditore e si tengono
+   * solo i prodotti il cui campo `vendor` corrisponde a questa espressione.
+   */
+  vendor?: RegExp;
+  /** Pagina elenco della marca sul sito del rivenditore, da cui prendere i link alle pagine prodotto */
+  listaUrl?: string;
   /**
    * Siti non Shopify (o con /products.json chiuso): sitemap da cui prendere le pagine prodotto,
    * lette poi tramite i dati strutturati JSON-LD (schema.org Product).
@@ -123,6 +131,7 @@ export function siteCategory(nome: string, type = ""): string {
 
 /** Converte un prodotto Shopify nel nostro formato; null se non è un singolo prodotto skincare. */
 export function mapShopifyProduct(p: ShopifyProduct, site: BrandSite): MappedSiteProduct | null {
+  if (site.vendor && !site.vendor.test((p.vendor ?? "").trim())) return null;
   const raw = p.title ?? "";
   const type = p.product_type ?? "";
   const tags = Array.isArray(p.tags) ? p.tags.join(" ") : (p.tags ?? "");

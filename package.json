@@ -21,7 +21,8 @@
     "import:obf": "tsx --tsconfig tsconfig.json scripts/import-obf.ts",
     "seed:demo": "tsx --tsconfig tsconfig.json scripts/seed-demo.ts",
     "summaries": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/summaries.ts",
-    "cleanup:receipts": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/cleanup-receipts.ts"
+    "cleanup:receipts": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/cleanup-receipts.ts",
+    "nomi-originali": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/nomi-originali.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

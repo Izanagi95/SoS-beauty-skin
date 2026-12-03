@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { MIN_QUERY_LENGTH, normalizeQuery } from "@/lib/search/normalize";
+import { isTooShort, normalizeQuery } from "@/lib/search/normalize";
 import { searchProducts } from "@/lib/search/search";
 import { clientIp, rateLimit } from "@/lib/security";
 
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ results: [] }, { status: 429 });
   }
   const q = (req.nextUrl.searchParams.get("q") ?? "").slice(0, 100);
-  if (normalizeQuery(q).length < MIN_QUERY_LENGTH) return Response.json({ results: [] });
+  if (isTooShort(normalizeQuery(q))) return Response.json({ results: [] });
 
   const hits = await searchProducts({ q, limit: 8 });
   return Response.json(

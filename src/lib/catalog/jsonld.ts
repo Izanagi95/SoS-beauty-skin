@@ -24,6 +24,7 @@ export interface LdProduct {
   gtin13?: string;
   gtin14?: string;
   category?: string;
+  brand?: string | { name?: string } | { name?: string }[];
   offers?:
     | { gtin13?: string; gtin?: string; sku?: string }
     | { gtin13?: string; gtin?: string; sku?: string }[];
@@ -84,6 +85,11 @@ export function mapLdProduct(p: LdProduct, url: string, site: BrandSite): Mapped
   const raw = stripHtml(p.name ?? "").trim();
   const type = p.category ?? "";
   if (!raw || !isSingleSkincare(raw, type)) return null;
+  // Pagine di un rivenditore: solo i prodotti della marca cercata
+  if (site.vendor) {
+    const brand = [p.brand ?? []].flat().map((b) => (typeof b === "string" ? b : (b.name ?? "")))[0] ?? "";
+    if (!site.vendor.test(brand.trim())) return null;
+  }
   const nome = cleanTitle(raw, site.nome);
   if (nome.length < 3) return null;
   const descr = p.description ? stripHtml(p.description) : "";

@@ -12,6 +12,7 @@ enum ProductSource {
   utente
   /// Catalogo pubblico del sito ufficiale della marca
   sito_brand
+  rivenditore
 }
 
 enum ModerationStatus {
