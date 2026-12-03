@@ -79,6 +79,81 @@ test("scansione: codice sconosciuto collegato a un prodotto del catalogo senza c
   }
 });
 
+/** Disegna nel browser un codice EAN-13 (barre nere su bianco) e lo restituisce come PNG. */
+async function ean13Png(page: Page, ean: string): Promise<Buffer> {
+  const dataUrl = await page.evaluate((code) => {
+    const L = [
+      "0001101",
+      "0011001",
+      "0010011",
+      "0111101",
+      "0100011",
+      "0110001",
+      "0101111",
+      "0111011",
+      "0110111",
+      "0001011",
+    ];
+    const G = L.map((p) =>
+      [...p]
+        .reverse()
+        .map((b) => (b === "1" ? "0" : "1"))
+        .join(""),
+    );
+    const R = L.map((p) => [...p].map((b) => (b === "1" ? "0" : "1")).join(""));
+    const PARITY = [
+      "LLLLLL",
+      "LLGLGG",
+      "LLGGLG",
+      "LLGGGL",
+      "LGLLGG",
+      "LGGLLG",
+      "LGGGLL",
+      "LGLGLG",
+      "LGLGGL",
+      "LGGLGL",
+    ];
+    const d = [...code].map(Number);
+    let bits = "101";
+    for (let i = 1; i <= 6; i++) bits += (PARITY[d[0]][i - 1] === "L" ? L : G)[d[i]];
+    bits += "01010";
+    for (let i = 7; i <= 12; i++) bits += R[d[i]];
+    bits += "101";
+    const w = 4;
+    const canvas = document.createElement("canvas");
+    canvas.width = (bits.length + 22) * w;
+    canvas.height = 240;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#000";
+    [...bits].forEach((b, i) => b === "1" && ctx.fillRect((i + 11) * w, 20, w, 200));
+    return canvas.toDataURL("image/png");
+  }, ean);
+  return Buffer.from(dataUrl.split(",")[1], "base64");
+}
+
+test("scansione: foto dalla galleria con il codice a barre → scheda prodotto", async ({ page }) => {
+  const db = new Client({
+    connectionString:
+      process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:54329/postgres",
+  });
+  await db.connect();
+  const { rows } = await db.query(
+    `SELECT slug, ean FROM products WHERE stato = 'approvata' AND ean ~ '^[0-9]{13}$' LIMIT 1`,
+  );
+  await db.end();
+  test.skip(!rows.length, "serve un prodotto con EAN-13 nel catalogo locale");
+  const { slug, ean } = rows[0] as { slug: string; ean: string };
+
+  await page.goto("/scansiona");
+  const png = await ean13Png(page, ean);
+  // Secondo campo file: "Dalla galleria" (senza capture, più foto ammesse)
+  const gallery = page.locator('input[type="file"][multiple]');
+  await gallery.setInputFiles({ name: "codice.png", mimeType: "image/png", buffer: png });
+  await page.waitForURL(`**/prodotto/${slug}`, { timeout: 20_000 });
+});
+
 test("scansione: codice non valido", async ({ page }) => {
   await page.goto("/scansiona");
   await page.getByLabel("Codice a barre").fill("123");
@@ -104,7 +179,7 @@ test("riconoscimento dall'etichetta: foto di una confezione → prodotto propost
 
   await page.goto("/scansiona");
   await page
-    .locator('input[type="file"]')
+    .locator('input[type="file"][multiple]')
     .setInputFiles({ name: "etichetta.jpg", mimeType: "image/jpeg", buffer: label });
   const proposta = page.locator(`a[href="${productPath}"]`, { hasText: nome });
   await expect(proposta.first()).toBeVisible({ timeout: 90_000 });

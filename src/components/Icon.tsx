@@ -2,13 +2,22 @@ import type { SVGProps } from "react";
 
 /** Icone a linea sottile, coerenti in tutta l'app (niente emoji o simboli di testo). */
 const PATHS = {
+  image: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+    </>
+  ),
   camera: (
     <>
       <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
       <circle cx="12" cy="13" r="3" />
     </>
   ),
-  scan: <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 8v8M12 8v8M16 8v8" />,
+  scan: (
+    <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 8v8M12 8v8M16 8v8" />
+  ),
   check: <path d="M20 6 9 17l-5-5" />,
   verified: (
     <>
@@ -74,7 +83,11 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, className = "", ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {
+export function Icon({
+  name,
+  className = "",
+  ...rest
+}: { name: IconName } & SVGProps<SVGSVGElement>) {
   // Misura predefinita se la classe passata non ne indica una (es. solo un colore)
   if (!/(^|\s)h-/.test(className)) className = `h-4 w-4 ${className}`;
   return (
@@ -94,10 +107,17 @@ export function Icon({ name, className = "", ...rest }: { name: IconName } & SVG
   );
 }
 
-const STAR = "M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z";
+const STAR =
+  "M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z";
 
 /** Stella piena, vuota o a metà (fill da 0 a 1). */
-export function StarIcon({ fill = 1, className = "h-4 w-4" }: { fill?: number; className?: string }) {
+export function StarIcon({
+  fill = 1,
+  className = "h-4 w-4",
+}: {
+  fill?: number;
+  className?: string;
+}) {
   const pct = Math.max(0, Math.min(1, fill)) * 100;
   return (
     <span aria-hidden className={`relative inline-block shrink-0 ${className}`}>
@@ -105,7 +125,11 @@ export function StarIcon({ fill = 1, className = "h-4 w-4" }: { fill?: number; c
         <path d={STAR} fill="currentColor" />
       </svg>
       <span className="absolute inset-0 overflow-hidden" style={{ width: `${pct}%` }}>
-        <svg viewBox="0 0 24 24" className="h-full text-amber-500" style={{ width: `${10000 / Math.max(pct, 1)}%` }}>
+        <svg
+          viewBox="0 0 24 24"
+          className="h-full text-amber-500"
+          style={{ width: `${10000 / Math.max(pct, 1)}%` }}
+        >
           <path d={STAR} fill="currentColor" />
         </svg>
       </span>

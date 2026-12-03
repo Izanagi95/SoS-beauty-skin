@@ -16,7 +16,10 @@ export interface LabelResult {
 }
 
 /** Riduce l'immagine (lato lungo max `maxSide`) e la restituisce come JPEG. */
-export async function toJpeg(source: HTMLVideoElement | ImageBitmap, maxSide = 1024): Promise<Blob | null> {
+export async function toJpeg(
+  source: HTMLVideoElement | ImageBitmap,
+  maxSide = 1024,
+): Promise<Blob | null> {
   const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
   const h = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
   if (!w || !h) return null;
@@ -56,6 +59,7 @@ export async function readLabel(image: Blob, aiVision: boolean): Promise<LabelRe
       body: JSON.stringify({ testo }),
     });
   }
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Errore");
+  if (!res.ok)
+    throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Errore");
   return res.json();
 }

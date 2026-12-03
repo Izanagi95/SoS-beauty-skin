@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { cleanEan, isValidEan } from "@/lib/catalog/ean";
 import { readLabel, toJpeg, type Candidate } from "./label-reader";
+import { findBarcode, loadPhoto, photoToJpeg } from "./photo";
 import { Icon } from "@/components/Icon";
 import { LinkBarcode } from "./LinkBarcode";
 
@@ -18,6 +19,17 @@ type State =
   | { kind: "errore"; message: string };
 
 type LabelStatus = "spento" | "leggo" | "nessuno" | "trovati" | "errore";
+
+/** Foto scelta dall'utente (fotocamera o galleria) e fase dell'analisi. */
+interface Photo {
+  url: string;
+  fase: "codice" | "etichetta" | "fatto";
+  /** "2 di 3" quando ne ha scelte più di una */
+  indice?: string;
+}
+
+/** Quante foto analizzare al massimo per volta (es. fronte, retro, lato). */
+const MAX_PHOTOS = 3;
 
 interface BarcodeDetectorLike {
   detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>;
@@ -41,6 +53,15 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
   const [labelStatus, setLabelStatus] = useState<LabelStatus>("spento");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [labelError, setLabelError] = useState("");
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const clearPhoto = useCallback(() => {
+    setPhoto((p) => {
+      if (p) URL.revokeObjectURL(p.url);
+      return null;
+    });
+  }, []);
 
   const lookup = useCallback(
     async (raw: string) => {
@@ -108,6 +129,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
   );
 
   const start = useCallback(async () => {
+    clearPhoto();
     setState({ kind: "scanning" });
     setCandidates([]);
     setLabelError("");
@@ -166,33 +188,104 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           : "Fotocamera non disponibile. Scatta una foto dell'etichetta o inserisci il codice a mano.",
       });
     }
-  }, [lookup, startLabelLoop]);
+  }, [clearPhoto, lookup, startLabelLoop]);
 
-  const onPhoto = useCallback(
-    async (file: File | undefined) => {
-      if (!file) return;
+  /**
+   * Foto dalla fotocamera o dalla galleria (anche più di una): prima cerca il codice a barre,
+   * poi legge l'etichetta. I candidati di più foto si sommano.
+   */
+  const onPhotos = useCallback(
+    async (files: File[]) => {
+      const images = files.filter(
+        (f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name),
+      );
+      if (!images.length) return;
       stopRef.current();
+      setState({ kind: "idle" });
       setCandidates([]);
       setLabelError("");
-      try {
-        const bitmap = await createImageBitmap(file);
-        const jpeg = await toJpeg(bitmap, 1280);
-        bitmap.close();
-        const found = jpeg ? await recognize(jpeg) : [];
-        if (!found.length) setLabelStatus("nessuno");
-      } catch {
-        setLabelError("Non riesco ad aprire questa immagine.");
-        setLabelStatus("errore");
+      setLabelStatus("spento");
+      const list = images.slice(0, MAX_PHOTOS);
+      const found = new Map<string, Candidate>();
+      for (const [i, file] of list.entries()) {
+        const url = URL.createObjectURL(file);
+        const indice = list.length > 1 ? `${i + 1} di ${list.length}` : undefined;
+        setPhoto((p) => {
+          if (p) URL.revokeObjectURL(p.url);
+          return { url, fase: "codice", indice };
+        });
+        let bitmap: ImageBitmap;
+        try {
+          bitmap = await loadPhoto(file);
+        } catch {
+          setLabelError("Non riesco ad aprire questa immagine. Prova con una foto JPEG o PNG.");
+          setLabelStatus("errore");
+          continue;
+        }
+        try {
+          const code = await findBarcode(bitmap);
+          if (code) {
+            setPhoto((p) => (p ? { ...p, fase: "fatto" } : p));
+            track("Codice da foto");
+            await lookup(code);
+            return;
+          }
+          setPhoto((p) => (p ? { ...p, fase: "etichetta" } : p));
+          setLabelStatus("leggo");
+          const jpeg = await photoToJpeg(bitmap);
+          const r = jpeg ? await readLabel(jpeg, aiVision) : { candidati: [] };
+          for (const c of r.candidati) {
+            const prev = found.get(c.slug);
+            if (!prev || prev.score < c.score) found.set(c.slug, c);
+          }
+          if (found.size) {
+            setCandidates([...found.values()].sort((a, b) => b.score - a.score).slice(0, 6));
+            setLabelStatus("trovati");
+            track("Riconoscimento etichetta");
+          }
+        } catch (e) {
+          setLabelError(e instanceof Error ? e.message : "Errore");
+          setLabelStatus("errore");
+        } finally {
+          bitmap.close();
+        }
       }
+      setPhoto((p) => (p ? { ...p, fase: "fatto" } : p));
+      setLabelStatus((s) => (s === "trovati" || s === "errore" ? s : "nessuno"));
     },
-    [recognize],
+    [aiVision, lookup],
   );
+
+  // Desktop: incolla un'immagine dagli appunti (Ctrl+V)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (files.some((f) => f.type.startsWith("image/"))) {
+        e.preventDefault();
+        onPhotos(files);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [onPhotos]);
 
   useEffect(() => () => stopRef.current(), []);
 
   return (
     <div className="mt-5 space-y-4">
-      <div className="relative aspect-square overflow-hidden rounded-3xl bg-stone-950 sm:aspect-[4/3] dark:bg-black dark:ring-1 dark:ring-border">
+      <div
+        className={`relative aspect-square overflow-hidden rounded-3xl bg-stone-950 sm:aspect-[4/3] dark:bg-black dark:ring-1 dark:ring-border ${dragging ? "ring-4 ring-accent" : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          onPhotos([...e.dataTransfer.files]);
+        }}
+      >
         <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
         {state.kind === "scanning" && (
           <>
@@ -232,7 +325,47 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
             </button>
           </>
         )}
-        {state.kind !== "scanning" && (
+        {photo && state.kind !== "scanning" && (
+          <div className="absolute inset-0 bg-stone-950">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.url} alt="Foto scelta" className="h-full w-full object-contain" />
+            <div className="absolute inset-x-0 bottom-0 flex justify-center p-4">
+              <p
+                aria-live="polite"
+                className="inline-flex items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-xs text-white backdrop-blur"
+              >
+                {(photo.fase !== "fatto" || state.kind === "cercando") && (
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+                )}
+                {state.kind === "cercando"
+                  ? `Codice ${state.ean}: cerco il prodotto…`
+                  : photo.fase === "codice"
+                    ? "Cerco il codice a barre…"
+                    : photo.fase === "etichetta"
+                      ? "Nessun codice: leggo l'etichetta…"
+                      : labelStatus === "trovati"
+                        ? "Ecco cosa ho trovato"
+                        : "Analisi finita"}
+                {photo.indice && photo.fase !== "fatto" && (
+                  <span className="text-white/60">· foto {photo.indice}</span>
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                clearPhoto();
+                setCandidates([]);
+                setLabelStatus("spento");
+                setState({ kind: "idle" });
+              }}
+              className="absolute right-3 top-3 rounded-full bg-black/50 px-3 py-1.5 text-xs text-white backdrop-blur"
+            >
+              Chiudi
+            </button>
+          </div>
+        )}
+        {!photo && state.kind !== "scanning" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
             {state.kind === "cercando" ? (
               <p className="flex items-center gap-2 text-white">
@@ -244,7 +377,9 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                   <Icon name="scan" className="h-7 w-7" />
                 </span>
                 <p className="max-w-60 text-sm text-white/70">
-                  Codice a barre o nome sulla confezione, anche se è aperta
+                  {dragging
+                    ? "Rilascia qui la foto"
+                    : "Codice a barre o nome sulla confezione, anche se è aperta"}
                 </p>
                 <button onClick={start} className="btn-primary !px-6 !py-3">
                   <Icon name="camera" /> Avvia fotocamera
@@ -331,19 +466,39 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         <span className="h-px flex-1 bg-border" /> oppure <span className="h-px flex-1 bg-border" />
       </div>
 
-      <label className="btn-secondary w-full cursor-pointer !py-3">
-        <Icon name="camera" /> Fotografa l&apos;etichetta
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="sr-only"
-          onChange={(e) => {
-            onPhoto(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="btn-secondary cursor-pointer !py-3">
+          <Icon name="camera" /> Scatta foto
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => {
+              onPhotos([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <label className="btn-secondary cursor-pointer !py-3">
+          <Icon name="image" /> Dalla galleria
+          <input
+            type="file"
+            accept="image/*,.heic,.heif"
+            multiple
+            className="sr-only"
+            onChange={(e) => {
+              onPhotos([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      <p className="-mt-2 text-center text-xs text-muted">
+        Foto del codice a barre o della confezione, fino a {MAX_PHOTOS} insieme (es. fronte e
+        retro).
+        <span className="hidden sm:inline"> Puoi anche trascinarle qui o incollarle.</span>
+      </p>
 
       <form
         onSubmit={(e) => {
