@@ -61,6 +61,22 @@ test("foto ingrandibile dalla lista senza lasciarla; indietro chiude la foto", a
   await expect(page).not.toHaveURL(/\/cerca/);
 });
 
+test("di tendenza: classifica per recensioni sui negozi, filtrabile per categoria", async ({ page }) => {
+  await page.goto("/tendenze");
+  await expect(page.getByRole("heading", { level: 1, name: "Di tendenza" })).toBeVisible();
+  // Il dato è del negozio e lo diciamo
+  await expect(page.getByText(/recensioni su \S+/).first()).toBeVisible();
+  await expect(page.getByLabel("Posizione 1", { exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Categoria" }).getByRole("link", { name: "Creme e idratanti" }).click();
+  await expect(page).toHaveURL(/categoria=creme/);
+  await expect(page.getByText(/recensioni su \S+|Ancora niente qui/).first()).toBeVisible();
+  // In home la stessa classifica, con il link alla pagina
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Di tendenza" })).toBeVisible();
+  await page.getByRole("link", { name: /Vedi la classifica/ }).click();
+  await expect(page).toHaveURL(/\/tendenze$/);
+});
+
 test("filtri della ricerca", async ({ page }) => {
   await page.goto("/cerca?senzaProfumo=1&ordina=voto");
   await expect(page.getByText(/risultati|Nessun prodotto/)).toBeVisible();

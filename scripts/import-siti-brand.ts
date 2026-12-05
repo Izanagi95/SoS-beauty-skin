@@ -7,6 +7,7 @@
  *   npm run import:siti-brand                 # tutte le marche
  *   npm run import:siti-brand -- --brand anua # una sola marca (slug)
  *   opzioni: --dry (conta senza scrivere)
+ *            --solo-popolarita (rivenditori: solo recensioni e voto dalla pagina elenco, senza aprire le schede)
  *
  * L'import è idempotente: aggiorna i prodotti esistenti per slug.
  */
@@ -20,7 +21,12 @@ import {
 } from "../src/lib/catalog/shopify";
 import { slugify } from "../src/lib/catalog/slug";
 import { findLdProduct, mapLdProduct } from "../src/lib/catalog/jsonld";
-import { filterListLinks } from "../src/lib/catalog/reseller";
+import {
+  filterListLinks,
+  groupPopularity,
+  parseListPopularity,
+  type Popularity,
+} from "../src/lib/catalog/reseller";
 import yesstyleBrands from "./data/yesstyle-brands.json";
 
 export const BRAND_SITES: BrandSite[] = [
@@ -226,18 +232,48 @@ async function sitemapUrls(site: BrandSite): Promise<string[]> {
   });
 }
 
+/** Popolarità letta dalla pagina elenco: per ogni prodotto, le pagine dei suoi formati e recensioni/voto. */
+const listPopularity: { urls: string[]; pop: Popularity }[] = [];
+
 /** Link alle pagine prodotto dalla pagina elenco della marca sul sito del rivenditore. */
 async function listUrls(site: BrandSite): Promise<string[]> {
   const res = await fetch(site.listaUrl!, { headers: { "user-agent": BROWSER_UA } });
   if (!res.ok) return [];
   const origin = new URL(site.listaUrl!).origin;
-  const hrefs = [...(await res.text()).matchAll(/href="([^"]*\/info\.html\/pid\.\d+)"/g)].map((m) => m[1]);
+  const html = await res.text();
+  const hrefs = [...html.matchAll(/href="([^"]*\/info\.html\/pid\.\d+)"/g)].map((m) => m[1]);
   // Nomi con cui la marca può comparire nell'indirizzo: il nostro e quelli del filtro sul venditore
   const names = [site.nome, ...(site.vendor?.source.replace(/^\^\(?|\)?\$$/g, "").split("|") ?? [])];
   const kept = filterListLinks(hrefs, names);
   const pids = new Set(hrefs.map((x) => x.match(/pid\.(\d+)/)![1]));
   console.log(`  ${site.nome}: ${kept.length} da aprire su ${pids.size} link (scartati altre marche, set, formati doppi)`);
-  return kept.map((it) => `${origin}/en/info.html/pid.${it.pid}`);
+  const pop = parseListPopularity(html);
+  const url = (pid: string) => `${origin}/en/info.html/pid.${pid}`;
+  listPopularity.length = 0;
+  for (const it of kept) {
+    const p = groupPopularity(it.pids, pop);
+    if (p) listPopularity.push({ urls: it.pids.map(url), pop: p });
+  }
+  return kept.map((it) => url(it.pid));
+}
+
+/**
+ * Salva recensioni e voto sul negozio nei prodotti della lista appena letta. Cerca il prodotto
+ * tra le pagine di tutti i suoi formati (un import vecchio può aver aperto il formato mini).
+ * Se il database non ha ancora le colonne (migrazione 0009) avvisa e va avanti senza.
+ */
+async function savePopularity(site: BrandSite): Promise<number> {
+  let saved = 0;
+  try {
+    for (const { urls, pop } of listPopularity) {
+      saved += await prisma.$executeRaw`
+        UPDATE products SET recensioni_esterne = ${pop.recensioni}, voto_esterno = ${pop.voto}
+        WHERE fonte_url = ANY(${urls}::text[])`;
+    }
+  } catch (e) {
+    console.warn(`  ${site.nome}: popolarità non salvata (${(e as Error).message.split("\n").pop()})`);
+  }
+  return saved;
 }
 
 /** Legge ogni pagina prodotto con calma e ne estrae il Product JSON-LD. */
@@ -331,6 +367,19 @@ async function main() {
   const only = args.includes("--brand") ? args[args.indexOf("--brand") + 1] : undefined;
   const dry = args.includes("--dry");
   let totale = 0;
+  // Solo popolarità: una pagina elenco per marca, senza aprire le schede (per i prodotti già importati)
+  if (args.includes("--solo-popolarita")) {
+    for (const site of RESELLER_SITES) {
+      if (!site.listaUrl || (only && slugify(site.nome) !== only)) continue;
+      await listUrls(site);
+      const n = dry ? listPopularity.length : await savePopularity(site);
+      console.log(`${site.nome}: popolarità ${dry ? "letta" : "salvata"} per ${n} prodotti`);
+      totale += n;
+      await sleep(4000);
+    }
+    console.log(`Fatto: popolarità per ${totale} prodotti.`);
+    return;
+  }
   for (const site of [...BRAND_SITES, ...RESELLER_SITES]) {
     if (only && slugify(site.nome) !== only) continue;
     const seen = new Map<string, MappedSiteProduct>();
@@ -370,6 +419,7 @@ async function main() {
         }
       }
       if (saltati) console.warn(`  ${site.nome}: ${saltati} prodotti saltati per conflitti`);
+      if (site.listaUrl) console.log(`  ${site.nome}: popolarità salvata per ${await savePopularity(site)} prodotti`);
     }
     totale += seen.size;
     await sleep(site.vendor ? 5000 : 2000);

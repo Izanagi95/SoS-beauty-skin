@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { filterListLinks, productKey } from "./reseller";
+import { filterListLinks, groupPopularity, parseListPopularity, productKey } from "./reseller";
+
+describe("parseListPopularity", () => {
+  it("legge recensioni e stelle di ogni prodotto della lista", () => {
+    const item = (pid: number, width: number, count: string) =>
+      `<a class="_20EZDa_itemContainer MuiBox-root" href="/en/x/info.html/pid.${pid}"><div class="_20EZDa_itemTitle">X</div>` +
+      `<div class="icon kor15q_ratingRow"><span class="icon kor15q_colored" style="width:${width}px"></span></div>` +
+      `<span class="kor15q_newReviewCount _2dR5sG_reviewCount">${count}</span></a>`;
+    const pop = parseListPopularity(`<div>${item(1, 95, "3,168")}${item(2, 88, "40")}<a class="_20EZDa_itemContainer" href="/en/y/info.html/pid.3"></a></div>`);
+    expect(pop.get("1")).toEqual({ recensioni: 3168, voto: 4.8 });
+    expect(pop.get("2")).toEqual({ recensioni: 40, voto: 4.4 });
+    expect(pop.has("3")).toBe(false); // nessuna recensione: niente popolarità
+  });
+
+  it("per un prodotto in più formati tiene il più recensito", () => {
+    const pop = new Map([
+      ["1", { recensioni: 3168, voto: 4.8 }],
+      ["2", { recensioni: 256, voto: 4.7 }],
+    ]);
+    expect(groupPopularity(["2", "1", "9"], pop)).toEqual({ recensioni: 3168, voto: 4.8 });
+    expect(groupPopularity(["9"], pop)).toBeNull();
+  });
+});
 
 const h = (slug: string, pid: number) => `/en/${slug}/info.html/pid.${pid}`;
 
@@ -28,6 +50,7 @@ describe("filterListLinks", () => {
       ["Aestura", "aestura"],
     );
     expect(out.map((x) => x.pid)).toEqual(["1", "5"]);
+    expect(out[0].pids).toEqual(["1", "2"]); // il formato mini conta per la popolarità
   });
 
   it("marche con simboli nel nome: I'm From, Su:m37", () => {

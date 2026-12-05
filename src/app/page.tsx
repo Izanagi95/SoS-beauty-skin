@@ -15,7 +15,10 @@ const PROMISES: { icon: IconName; title: string; text: string }[] = [
 
 export default async function Home(props: PageProps<"/">) {
   const sp = await props.searchParams;
-  const top = await searchProducts({ sort: "voto", limit: 6 });
+  const [top, trending] = await Promise.all([
+    searchProducts({ sort: "voto", limit: 6 }),
+    searchProducts({ popolari: true, limit: 6 }),
+  ]);
   const hasReviews = top.some((p) => p.nRecensioni > 0);
 
   return (
@@ -82,7 +85,27 @@ export default async function Home(props: PageProps<"/">) {
         </div>
       </section>
 
-      {top.length > 0 && (
+      {trending.length > 0 && (
+        <section aria-labelledby="tendenze" className="mb-14">
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="tendenze" className="text-2xl font-medium">
+              Di tendenza
+            </h2>
+            <Link href="/tendenze" className="inline-flex items-center gap-1 text-sm text-accent">
+              Vedi la classifica <Icon name="arrowRight" className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <p className="mt-1 text-sm text-muted">I più recensiti sui negozi online.</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {trending.map((p) => (
+              <ProductCard key={p.id} p={p} showExternal />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Senza recensioni nostre "Dal catalogo" sarebbe una lista a caso: basta la classifica sopra */}
+      {top.length > 0 && (hasReviews || trending.length === 0) && (
         <section aria-labelledby="top">
           <div className="flex items-end justify-between gap-4">
             <h2 id="top" className="text-2xl font-medium">

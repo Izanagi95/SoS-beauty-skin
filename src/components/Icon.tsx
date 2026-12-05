@@ -80,6 +80,7 @@ const PATHS = {
   arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7" />,
   arrowRight: <path d="M5 12h14M12 5l7 7-7 7" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
+  trend: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />,
   zoom: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M11 8v6M8 11h6" />,
 } as const;
 

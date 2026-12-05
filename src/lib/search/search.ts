@@ -19,6 +19,9 @@ export interface SearchParams {
   maxPrezzo?: number;
   brandId?: string;
   sort?: Sort;
+  /** Solo prodotti con recensioni sul negozio di origine, i più recensiti prima (pagina "Di tendenza") */
+  popolari?: boolean;
+  categoria?: string;
   limit?: number;
   offset?: number;
 }
@@ -36,6 +39,19 @@ export interface SearchHit {
   nDifetti: number | null;
   prezzoMin: number | null;
   score: number;
+  /** Popolarità sul negozio da cui è importato: recensioni, voto e nome del negozio */
+  esterne: { recensioni: number; voto: number | null; negozio: string } | null;
+}
+
+/** Nome leggibile del negozio dall'indirizzo della pagina di origine. */
+function storeName(url: string | null): string {
+  try {
+    const host = new URL(url ?? "").hostname.replace(/^www\./, "");
+    if (host === "yesstyle.com") return "YesStyle";
+    return host;
+  } catch {
+    return "negozio";
+  }
 }
 
 /**
@@ -59,6 +75,8 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
   if (p.senzaProfumo) where.push(Prisma.sql`p.senza_profumo = true`);
   if (p.maxPrezzo) where.push(Prisma.sql`o.prezzo_min <= ${p.maxPrezzo}`);
   if (p.brandId) where.push(Prisma.sql`p.brand_id = ${p.brandId}::uuid`);
+  if (p.popolari) where.push(Prisma.sql`p.recensioni_esterne IS NOT NULL`);
+  if (p.categoria) where.push(Prisma.sql`p.categoria = ${p.categoria}`);
 
   const score = q
     ? Prisma.sql`(word_similarity(${q}, p.search_text)
@@ -78,8 +96,11 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
   const query = prisma.$queryRaw<
     (Omit<
       SearchHit,
-      "votoMedio" | "prezzoMin" | "nRecensioni" | "nVerificate" | "nDifetti" | "score"
+      "votoMedio" | "prezzoMin" | "nRecensioni" | "nVerificate" | "nDifetti" | "score" | "esterne"
     > & {
+      recensioni_esterne: number | null;
+      voto_esterno: number | null;
+      fonte_url: string | null;
       voto_medio: Prisma.Decimal | null;
       prezzo_min: Prisma.Decimal | null;
       n_recensioni: bigint | null;
@@ -90,7 +111,8 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
   >`
     SELECT p.id, p.slug, p.nome, b.nome AS brand, b.slug AS "brandSlug", p.immagine_url AS "immagineUrl",
            r.media AS voto_medio, r.n AS n_recensioni, r.nv AS n_verificate,
-           s.n_difetti, o.prezzo_min, ${score}::float AS score
+           s.n_difetti, o.prezzo_min, ${score}::float AS score,
+           p.recensioni_esterne, p.voto_esterno, p.fonte_url
     FROM products p
     LEFT JOIN brands b ON b.id = p.brand_id
     LEFT JOIN LATERAL (
@@ -103,7 +125,7 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
     ) s ON true
     LEFT JOIN LATERAL (SELECT min(prezzo) AS prezzo_min FROM offers WHERE product_id = p.id) o ON true
     WHERE ${Prisma.join(where, " AND ")}
-    ORDER BY ${orderBy[sort]}, p.id
+    ORDER BY ${p.popolari ? Prisma.sql`p.recensioni_esterne DESC, p.voto_esterno DESC NULLS LAST` : orderBy[sort]}, p.id
     LIMIT ${limit} OFFSET ${offset}
   `;
   // SET LOCAL vale solo dentro questa transazione: non tocca altre connessioni del pooler
@@ -129,5 +151,9 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
     nDifetti: r.n_difetti,
     prezzoMin: r.prezzo_min == null ? null : Number(r.prezzo_min),
     score: r.score,
+    esterne:
+      r.recensioni_esterne == null
+        ? null
+        : { recensioni: r.recensioni_esterne, voto: r.voto_esterno, negozio: storeName(r.fonte_url) },
   }));
 }

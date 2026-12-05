@@ -8,6 +8,7 @@ const ITEMS: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/cerca", label: "Cerca", icon: "search" },
   { href: "/scansiona", label: "Scansiona", icon: "scan" },
+  { href: "/tendenze", label: "Tendenze", icon: "trend" },
   { href: "/profilo", label: "Profilo", icon: "user" },
 ];
 
@@ -19,7 +20,7 @@ export function BottomNav() {
       aria-label="Navigazione principale"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {ITEMS.map(({ href, label, icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           const scan = href === "/scansiona";

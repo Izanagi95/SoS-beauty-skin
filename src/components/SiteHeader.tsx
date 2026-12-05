@@ -23,6 +23,9 @@ export function SiteHeader() {
         <Link href="/scansiona" className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
           Scansiona
         </Link>
+        <Link href="/tendenze" className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
+          Di tendenza
+        </Link>
         <AccountLinks />
       </nav>
     </header>

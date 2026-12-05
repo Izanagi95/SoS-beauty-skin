@@ -24,7 +24,46 @@ export function productKey(slug: string): string {
  * scarta i set e tiene un solo formato per prodotto. Se nessun link inizia col nome della marca
  * (marca scritta diversamente nell'indirizzo) li tiene tutti: ci pensa poi il controllo sulla pagina.
  */
-export function filterListLinks(hrefs: string[], brandNames: string[]): { slug: string; pid: string }[] {
+export interface Popularity {
+  recensioni: number;
+  /** Voto medio da 0 a 5, se la lista lo mostra */
+  voto: number | null;
+}
+
+/**
+ * Recensioni e voto di ogni prodotto nella pagina elenco di YesStyle. Ogni prodotto è un
+ * `<a class="…itemContainer" href="…/pid.N">` che contiene le stelle (`…_colored" style="width:95px"`,
+ * 100px = 5 stelle) e il numero di recensioni (`…reviewCount">3,168<`).
+ */
+export function parseListPopularity(html: string): Map<string, Popularity> {
+  const out = new Map<string, Popularity>();
+  for (const part of html.split(/<a\s+class="[^"]*itemContainer/).slice(1)) {
+    const pid = part.match(/\/info\.html\/pid\.(\d+)/)?.[1];
+    const count = part.match(/reviewCount[^"]*">\s*([\d.,]+)\s*</)?.[1];
+    if (!pid || !count || out.has(pid)) continue;
+    const recensioni = Number(count.replace(/[.,]/g, ""));
+    if (!Number.isFinite(recensioni)) continue;
+    const width = Number(part.match(/_colored"\s+style="width:\s*([\d.]+)px/)?.[1]);
+    const voto = Number.isFinite(width) && width > 0 ? Math.round(Math.min(width, 100) / 2) / 10 : null;
+    out.set(pid, { recensioni, voto });
+  }
+  return out;
+}
+
+/** La popolarità di un prodotto è la più alta tra i suoi formati (80ml, mini, jumbo…). */
+export function groupPopularity(pids: string[], pop: Map<string, Popularity>): Popularity | null {
+  let best: Popularity | null = null;
+  for (const pid of pids) {
+    const p = pop.get(pid);
+    if (p && (!best || p.recensioni > best.recensioni)) best = p;
+  }
+  return best;
+}
+
+export function filterListLinks(
+  hrefs: string[],
+  brandNames: string[],
+): { slug: string; pid: string; pids: string[] }[] {
   const items = new Map<string, { slug: string; pid: string }>();
   for (const h of hrefs) {
     const m = h.match(/\/([^/]+)\/info\.html\/pid\.(\d+)/);
@@ -34,12 +73,14 @@ export function filterListLinks(hrefs: string[], brandNames: string[]): { slug: 
   const prefixes = brandNames.map(compact).filter(Boolean);
   const ofBrand = all.filter((it) => prefixes.some((p) => compact(it.slug).startsWith(p)));
   const pool = ofBrand.length ? ofBrand : all;
-  const seen = new Set<string>();
-  return pool.filter((it) => {
-    if (BUNDLE.test(it.slug)) return false;
+  // Un gruppo per prodotto: il primo formato si apre, gli altri servono per la popolarità
+  const groups = new Map<string, { slug: string; pid: string; pids: string[] }>();
+  for (const it of pool) {
+    if (BUNDLE.test(it.slug)) continue;
     const key = productKey(it.slug);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const g = groups.get(key);
+    if (g) g.pids.push(it.pid);
+    else groups.set(key, { ...it, pids: [it.pid] });
+  }
+  return [...groups.values()];
 }

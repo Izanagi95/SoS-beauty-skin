@@ -62,6 +62,9 @@ model Product {
   fonteUrl         String?          @unique @map("fonte_url")
   /// Utente che ha collegato il codice a barre a un prodotto che non lo aveva (es. da sito brand)
   eanCollegatoDa   String?          @map("ean_collegato_da") @db.Uuid
+  /// Popolarità fuori da qui: recensioni e voto medio sul negozio da cui è importato (es. YesStyle)
+  recensioniEsterne Int?            @map("recensioni_esterne")
+  votoEsterno       Float?          @map("voto_esterno")
   stato            ModerationStatus @default(approvata)
   creatoIl         DateTime         @default(now()) @map("creato_il")
 
@@ -72,6 +75,7 @@ model Product {
   clicks    Click[]
 
   @@index([brandId])
+  @@index([recensioniEsterne(sort: Desc)])
   @@map("products")
 }
 
