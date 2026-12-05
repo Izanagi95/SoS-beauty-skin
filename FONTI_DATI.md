@@ -128,7 +128,10 @@ Per le marche che hanno il sito ufficiale solo in coreano, i prodotti si prendon
 | Marca | Rivenditore | Metodo |
 |---|---|---|
 | Aestura, Some By Mi, Ongredients, Esfolio | [YesStyle](https://www.yesstyle.com) | pagina della marca → pagine prodotto con JSON-LD (una ogni 4 s, robots.txt rispettato) |
+| Altre ~85 marche coreane (elenco in `scripts/data/yesstyle-brands.json`, es. The Face Shop, VT Cosmetics, Hera, Skinfood) | [YesStyle](https://www.yesstyle.com) | come sopra; dalla pagina elenco si scartano prima di aprirle le altre marche, set/bundle e lo stesso prodotto in altri formati (mini, jumbo, renewal) |
 | Some By Mi, Ongredients | [Blooming Koco](https://bloomingkoco.com) | catalogo Shopify filtrato per marca |
+
+**Popolarità esterna.** Dalla stessa pagina elenco di YesStyle si leggono numero di recensioni e voto (colonne `recensioni_esterne`, `voto_esterno`), sommati tra i formati dello stesso prodotto. Servono solo alla pagina "Di tendenza" (`/tendenze`), che li mostra come dati del negozio, non come recensioni nostre. Per i prodotti già importati: `npx tsx scripts/import-siti-brand.ts --solo-popolarita [--brand <slug>] [--dry]` (una pagina per marca, 4 s di pausa).
 
 Scartati: Soko Glam, W Cosmetics, Kiokii, Dodoskin, Boozyshop (verifica anti-bot Cloudflare o troppe richieste), Sukoshi (accesso rifiutato, robots.txt contrario all'uso per IA), Stylevana (nessun catalogo leggibile).
 
