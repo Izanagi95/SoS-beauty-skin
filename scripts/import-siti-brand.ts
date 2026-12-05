@@ -20,6 +20,7 @@ import {
 } from "../src/lib/catalog/shopify";
 import { slugify } from "../src/lib/catalog/slug";
 import { findLdProduct, mapLdProduct } from "../src/lib/catalog/jsonld";
+import { filterListLinks } from "../src/lib/catalog/reseller";
 import yesstyleBrands from "./data/yesstyle-brands.json";
 
 export const BRAND_SITES: BrandSite[] = [
@@ -230,8 +231,13 @@ async function listUrls(site: BrandSite): Promise<string[]> {
   const res = await fetch(site.listaUrl!, { headers: { "user-agent": BROWSER_UA } });
   if (!res.ok) return [];
   const origin = new URL(site.listaUrl!).origin;
-  const pids = new Set([...(await res.text()).matchAll(/\/info\.html\/pid\.(\d+)/g)].map((m) => m[1]));
-  return [...pids].map((pid) => `${origin}/en/info.html/pid.${pid}`);
+  const hrefs = [...(await res.text()).matchAll(/href="([^"]*\/info\.html\/pid\.\d+)"/g)].map((m) => m[1]);
+  // Nomi con cui la marca può comparire nell'indirizzo: il nostro e quelli del filtro sul venditore
+  const names = [site.nome, ...(site.vendor?.source.replace(/^\^\(?|\)?\$$/g, "").split("|") ?? [])];
+  const kept = filterListLinks(hrefs, names);
+  const pids = new Set(hrefs.map((x) => x.match(/pid\.(\d+)/)![1]));
+  console.log(`  ${site.nome}: ${kept.length} da aprire su ${pids.size} link (scartati altre marche, set, formati doppi)`);
+  return kept.map((it) => `${origin}/en/info.html/pid.${it.pid}`);
 }
 
 /** Legge ogni pagina prodotto con calma e ne estrae il Product JSON-LD. */
