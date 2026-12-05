@@ -50,6 +50,7 @@ Da dove vengono i dati prodotto, licenze e aggiornamento: [FONTI_DATI.md](FONTI_
 | `npm run import:siti-brand` | Import dai siti ufficiali di marche coreane e giapponesi (Shopify, oppure sitemap + JSON-LD) (opzioni `--brand <slug>`, `--dry`). Vedi [FONTI_DATI.md](FONTI_DATI.md) |
 | `npm run impronte-foto` | Calcola le impronte visive (DINOv2, gira sul server, ~25 MB scaricati al primo uso) delle foto prodotto, usate dallo scanner per riconoscere una confezione dall'aspetto. Va rilanciato dopo ogni import; rifà solo quelle mancanti o cambiate (opzione `--limit N`) |
 | `npm run nomi-originali` | Aggiunge il nome originale (coreano, giapponese) delle marche al testo di ricerca dei prodotti già in catalogo |
+| `npm run pulisci-nomi` | Riapplica la pulizia dei nomi (es. "- 6 Colors", "(10 types)", "*renew*") ai prodotti già importati; lo slug non cambia. Con `-- --dry` mostra solo cosa cambierebbe |
 | `npm run summaries` | Rigenera tutti i riassunti IA |
 | `npm run seed:demo` / `-- --clean` | Aggiunge / rimuove dati demo |
 | `npm run cleanup:receipts` (`-- --dry`) | Cancella i file di scontrini già moderati, orfani o in attesa da oltre 90 giorni. Da eseguire ogni giorno in produzione |

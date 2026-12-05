@@ -90,6 +90,9 @@ export function cleanTitle(title: string, brand?: string): string {
     .replace(/\([^)]*(free|gift|off|%|\+|bogo|limited|exclusive|only)[^)]*\)/gi, " ")
     // Formato e tonalità: la stessa referenza in più misure è un solo prodotto
     .replace(/\s+No\.\s?\d+\b.*$/i, "")
+    // "- 6 Colors", "(10 types)", "1pc", "(18 Patches)": varianti e quantità, non parte del nome
+    .replace(/\s*[-(]?\s*\b\d+\s*(colou?rs?|types?|shades?|scents?|pcs?|patches|sheets?|packs?)\b\s*\)?/gi, " ")
+    .replace(/\(\s*(eu|uk|us|global|korean|eu\s*\/\s*uk)[^)]*version\s*\)/gi, " ")
     .replace(/\(?\s*\d+(\.\d+)?\s*(ml|g|(fl\.?\s?)?oz\.?)\s*\)?/gi, " ")
     .replace(/[_\s-]+(eu|uk|us|global|new)$/i, "")
     .replace(/\s+/g, " ")

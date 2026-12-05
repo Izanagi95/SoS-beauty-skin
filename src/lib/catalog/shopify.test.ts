@@ -93,6 +93,19 @@ describe("cleanTitle", () => {
     ).toBe("PDRN Tinted Moisturizer");
     expect(cleanTitle("TOP 4 | mixsoon Bean Serum 30ml", "Mixsoon")).toBe("Bean Serum");
   });
+
+  it("toglie numero di varianti, pezzi e versione regionale", () => {
+    expect(cleanTitle("Sensual Tinted Shine Lip Serum - 6 Colors")).toBe("Sensual Tinted Shine Lip Serum");
+    expect(cleanTitle("V10 Hyal Lip Sun Protector (2 colors)")).toBe("V10 Hyal Lip Sun Protector");
+    expect(cleanTitle("Snail Repair Intensive BB Cream - 4 Colors (EU/UK Version)")).toBe(
+      "Snail Repair Intensive BB Cream",
+    );
+    expect(cleanTitle("The Solution Mask Sheet 1pc (10 types)")).toBe("The Solution Mask Sheet");
+    expect(cleanTitle("Clear Spot Patch (18 Patches)")).toBe("Clear Spot Patch");
+    expect(cleanTitle("Perfumed Hand Cream - 5 Types")).toBe("Perfumed Hand Cream");
+    expect(cleanTitle("Heartleaf 77 Soothing Toner")).toBe("Heartleaf 77 Soothing Toner");
+    expect(cleanTitle("Vitamin C 23 Serum")).toBe("Vitamin C 23 Serum");
+  });
 });
 
 describe("extractIngredients", () => {

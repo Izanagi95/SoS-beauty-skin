@@ -22,7 +22,8 @@
     "seed:demo": "tsx --tsconfig tsconfig.json scripts/seed-demo.ts",
     "summaries": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/summaries.ts",
     "cleanup:receipts": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/cleanup-receipts.ts",
-    "nomi-originali": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/nomi-originali.ts"
+    "nomi-originali": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/nomi-originali.ts",
+    "pulisci-nomi": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/pulisci-nomi.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
