@@ -8,6 +8,7 @@ import { cleanEan, isValidEan } from "@/lib/catalog/ean";
 import { readLabel, readLook, toJpeg, type Candidate, type LabelResult } from "./label-reader";
 import { findBarcode, loadPhoto, photoToJpeg } from "./photo";
 import { Icon } from "@/components/Icon";
+import { ZoomableImage } from "@/components/ImageZoom";
 import { LinkBarcode } from "./LinkBarcode";
 
 type State =
@@ -550,12 +551,14 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                   className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-background"
                 >
                   {c.immagineUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={c.immagineUrl}
-                      alt=""
-                      className="h-12 w-12 rounded-lg bg-white object-contain"
-                    />
+                    <ZoomableImage src={c.immagineUrl} alt={c.nome} className="shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={c.immagineUrl}
+                        alt=""
+                        className="h-14 w-14 rounded-lg bg-white object-contain"
+                      />
+                    </ZoomableImage>
                   ) : (
                     <span className="h-12 w-12 rounded-lg bg-accent-soft" />
                   )}

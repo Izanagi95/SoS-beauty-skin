@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { linkBarcode } from "@/lib/catalog/actions";
+import { ZoomableImage } from "@/components/ImageZoom";
 
 interface Hit {
   slug: string;
@@ -104,12 +105,14 @@ export function LinkBarcode({ ean }: { ean: string }) {
                 className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-background disabled:opacity-60"
               >
                 {h.immagineUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={h.immagineUrl}
-                    alt=""
-                    className="h-10 w-10 rounded-lg bg-white object-contain"
-                  />
+                  <ZoomableImage src={h.immagineUrl} alt={h.nome} className="shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={h.immagineUrl}
+                      alt=""
+                      className="h-12 w-12 rounded-lg bg-white object-contain"
+                    />
+                  </ZoomableImage>
                 ) : (
                   <span className="h-10 w-10 rounded-lg bg-accent-soft" />
                 )}

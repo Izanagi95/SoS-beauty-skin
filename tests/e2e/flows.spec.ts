@@ -35,6 +35,32 @@ test("ricerca con autocompletamento → scheda prodotto", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "In sintesi" })).toBeVisible();
 });
 
+test("foto ingrandibile dalla lista senza lasciarla; indietro chiude la foto", async ({ page }) => {
+  await page.goto("/cerca");
+  await page.locator('a[href^="/prodotto/"]').first().waitFor();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  const zoom = page.getByRole("button", { name: /Ingrandisci la foto/ }).first();
+  await zoom.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/cerca/);
+  // Doppio clic ingrandisce, Esc no: il tasto indietro chiude la foto e la lista resta dov'era
+  await dialog.locator("img").dblclick();
+  await expect(dialog.getByText(/Trascina per spostarti/)).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/cerca/);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore)).toBeLessThan(5);
+  // Di nuovo, chiusa con la X: non resta una voce in più nella cronologia
+  await zoom.click();
+  await page.getByRole("button", { name: "Chiudi" }).click();
+  await expect(dialog).toBeHidden();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/cerca/);
+});
+
 test("filtri della ricerca", async ({ page }) => {
   await page.goto("/cerca?senzaProfumo=1&ordina=voto");
   await expect(page.getByText(/risultati|Nessun prodotto/)).toBeVisible();

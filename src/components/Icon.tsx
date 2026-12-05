@@ -79,6 +79,8 @@ const PATHS = {
   sliders: <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4" />,
   arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7" />,
   arrowRight: <path d="M5 12h14M12 5l7 7-7 7" />,
+  close: <path d="M18 6 6 18M6 6l12 12" />,
+  zoom: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M11 8v6M8 11h6" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

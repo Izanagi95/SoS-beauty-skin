@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SearchHit } from "@/lib/search/search";
 import { Icon } from "./Icon";
+import { ZoomableImage } from "./ImageZoom";
 import { ProductImage } from "./ProductImage";
 import { Stars } from "./Stars";
 
@@ -12,7 +13,9 @@ export function ProductCard({ p }: { p: SearchHit }) {
       className="card flex h-36 gap-4 overflow-hidden p-3 transition-shadow hover:shadow-md"
     >
       <span className="flex w-24 shrink-0 items-center justify-center rounded-xl bg-white">
-        <ProductImage src={p.immagineUrl} alt={p.nome} size={96} />
+        <ZoomableImage src={p.immagineUrl} alt={p.nome}>
+          <ProductImage src={p.immagineUrl} alt={p.nome} size={96} />
+        </ZoomableImage>
       </span>
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
         {/* Alcune marche OBF arrivano come slug ("barbara-gould") */}

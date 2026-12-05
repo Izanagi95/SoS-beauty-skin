@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductImage } from "@/components/ProductImage";
+import { ZoomableImage } from "@/components/ImageZoom";
 import { ShareButton } from "@/components/ShareButton";
 import { Stars } from "@/components/Stars";
 import type { SummaryPoint } from "@/lib/ai/summary";
@@ -128,7 +129,9 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
 
       <section className="grid gap-6 sm:grid-cols-[280px_1fr] sm:gap-10">
         <div className="card flex items-center justify-center bg-white p-6 dark:bg-surface">
-          <ProductImage src={product.immagineUrl} alt={nome} size={220} priority />
+          <ZoomableImage src={product.immagineUrl} alt={nome}>
+            <ProductImage src={product.immagineUrl} alt={nome} size={220} priority />
+          </ZoomableImage>
         </div>
         <div className="flex flex-col">
           {product.brand && (
