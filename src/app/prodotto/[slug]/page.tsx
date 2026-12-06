@@ -9,6 +9,7 @@ import type { SummaryPoint } from "@/lib/ai/summary";
 import { storeName } from "@/lib/search/search";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
 import { CATEGORY_LABELS } from "@/lib/catalog/obf";
+import { productType } from "@/lib/catalog/product-type";
 import { getProductBySlug } from "@/lib/catalog/queries";
 import { MIN_REVIEWS_FOR_SUMMARY } from "@/lib/env";
 import { badgeName } from "@/lib/reviews/badges";
@@ -149,9 +150,9 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
           <h1 className="mt-2 text-3xl leading-tight font-medium sm:text-4xl">{product.nome}</h1>
 
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-            {product.categoria && (
+            {(product.categoria || productType(product.nome)) && (
               <span className="rounded-full border border-border px-2.5 py-1 text-muted">
-                {CATEGORY_LABELS[product.categoria] ?? product.categoria}
+                {productType(product.nome) ?? CATEGORY_LABELS[product.categoria!] ?? product.categoria}
               </span>
             )}
             {product.tags.map((t) => (

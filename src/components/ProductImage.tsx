@@ -34,7 +34,8 @@ export function ProductImage({
       priority={priority}
       // Le foto OBF sono già piccole (400 px): servirle direttamente evita costi di ottimizzazione
       unoptimized
-      className={`shrink-0 rounded-xl bg-white object-contain ${className}`}
+      // Cornice bianca uguale per tutte: le foto con sfondo grigio o colorato non stonano accanto alle altre
+      className={`shrink-0 rounded-xl bg-white object-contain p-[6%] ${className}`}
       style={{ width: size, height: size }}
     />
   );

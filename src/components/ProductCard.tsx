@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { productType } from "@/lib/catalog/product-type";
 import type { SearchHit } from "@/lib/search/search";
 import { Icon } from "./Icon";
 import { ZoomableImage } from "./ImageZoom";
@@ -7,6 +8,7 @@ import { Stars } from "./Stars";
 
 /** Scheda ad altezza fissa: nella griglia tutte le schede hanno la stessa misura. */
 export function ProductCard({ p, showExternal = false }: { p: SearchHit; showExternal?: boolean }) {
+  const tipo = productType(p.nome);
   return (
     <Link
       href={`/prodotto/${p.slug}`}
@@ -19,8 +21,9 @@ export function ProductCard({ p, showExternal = false }: { p: SearchHit; showExt
       </span>
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
         {/* Alcune marche OBF arrivano come slug ("barbara-gould") */}
-        <p className="truncate text-xs font-medium uppercase tracking-wide text-muted">
-          {p.brand ? p.brand.replace(/-/g, " ") : " "}
+        <p className="truncate text-xs text-muted">
+          <span className="font-medium uppercase tracking-wide">{p.brand ? p.brand.replace(/-/g, " ") : " "}</span>
+          {tipo && <span className="text-accent"> · {tipo}</span>}
         </p>
         <h3 className="mt-0.5 line-clamp-2 font-medium leading-snug">{p.nome}</h3>
         {showExternal && p.esterne && (
