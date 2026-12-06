@@ -439,13 +439,17 @@ test("SEO: sitemap, robots e manifest", async ({ request }) => {
   expect((await (await request.get("/manifest.webmanifest")).json()).name).toBe("SoS Beauty Skin");
 });
 
-test("uscita verso negozio: solo negozi in whitelist", async ({ page, request }) => {
+test("dove comprarlo: solo link al prodotto esatto, niente ricerche generiche", async ({ page, request }) => {
   const productPath = await firstProductPath(page);
   await page.goto(productPath);
-  const href = await page.getByRole("link", { name: "Douglas" }).getAttribute("href");
-  const res = await request.get(href!, { maxRedirects: 0 });
-  expect(res.status()).toBe(302);
-  expect(res.headers().location).toContain("douglas.it");
-  const bad = await request.get(href!.replace("douglas", "aliexpress"), { maxRedirects: 0 });
-  expect(bad.status()).toBe(400);
+  await expect(page.getByRole("heading", { name: "Dove comprarlo" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Douglas" })).toHaveCount(0);
+  for (const link of await page.locator('a[href^="/vai/"]').all()) {
+    const res = await request.get((await link.getAttribute("href"))!, { maxRedirects: 0 });
+    expect(res.status()).toBe(302);
+    expect(res.headers().location).not.toMatch(/search|ricerca|list\.html\?q=/);
+  }
+  const id = productPath.split("/").pop();
+  const bad = await request.get(`/vai/${id}?negozio=aliexpress`, { maxRedirects: 0 });
+  expect(bad.status()).toBeGreaterThanOrEqual(400);
 });

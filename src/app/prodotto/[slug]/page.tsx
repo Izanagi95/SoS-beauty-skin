@@ -6,7 +6,7 @@ import { ZoomableImage } from "@/components/ImageZoom";
 import { ShareButton } from "@/components/ShareButton";
 import { Stars } from "@/components/Stars";
 import type { SummaryPoint } from "@/lib/ai/summary";
-import { STORES } from "@/lib/affiliate/stores";
+import { storeName } from "@/lib/search/search";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
 import { CATEGORY_LABELS } from "@/lib/catalog/obf";
 import { getProductBySlug } from "@/lib/catalog/queries";
@@ -102,6 +102,13 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
   const nome = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
   const voto = stats.votoReale ?? stats.votoMedio;
   const reviewHref = `/prodotto/${product.slug}/recensisci`;
+  // Pagina del prodotto da cui l'abbiamo importato (sito della marca o rivenditore): link diretto, mai una ricerca
+  const sourceLink =
+    product.fonteUrl && (product.fonte === "sito_brand" || product.fonte === "rivenditore")
+      ? product.fonte === "sito_brand"
+        ? `Sito ufficiale ${product.brand?.nome ?? storeName(product.fonteUrl)}`
+        : storeName(product.fonteUrl)
+      : null;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -341,8 +348,30 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
         <h2 id="negozi" className="text-2xl font-medium">
           Dove comprarlo
         </h2>
-        {product.offers.length > 0 && (
+        {product.offers.length === 0 && !sourceLink && (
+          <p className="mt-3 text-sm text-muted">
+            Non abbiamo ancora un link diretto a questo prodotto in un negozio.
+          </p>
+        )}
+        {(product.offers.length > 0 || sourceLink) && (
           <ul className="mt-4 space-y-2">
+            {/* Solo pagine del prodotto esatto, mai ricerche generiche che possono dare zero risultati */}
+            {sourceLink && (
+              <li>
+                <a
+                  href={`/vai/${product.id}?fonte=1`}
+                  rel="sponsored nofollow noopener"
+                  target="_blank"
+                  className="card flex items-center justify-between p-4 transition-shadow hover:shadow-md"
+                >
+                  <span className="font-medium">{sourceLink}</span>
+                  <span className="flex items-center gap-1 font-medium">
+                    Vedi prodotto
+                    <Icon name="arrowRight" className="h-4 w-4 text-muted" />
+                  </span>
+                </a>
+              </li>
+            )}
             {product.offers.map((o) => (
               <li key={o.id}>
                 <a
@@ -361,32 +390,6 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             ))}
           </ul>
         )}
-        <p className="mt-4 mb-3 text-sm text-muted">
-          Cerca nei negozi ufficiali e nelle catene certificate:
-        </p>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          {STORES.map((s) => (
-            <a
-              key={s.id}
-              href={`/vai/${product.id}?negozio=${s.id}`}
-              rel="sponsored nofollow noopener"
-              target="_blank"
-              className="btn-secondary"
-            >
-              {s.nome}
-            </a>
-          ))}
-          {product.brand?.sitoUfficiale && (
-            <a
-              href={product.brand.sitoUfficiale}
-              rel="noopener"
-              target="_blank"
-              className="btn-secondary col-span-2"
-            >
-              Sito ufficiale {product.brand.nome}
-            </a>
-          )}
-        </div>
       </section>
 
       {product.ingredienti && (
