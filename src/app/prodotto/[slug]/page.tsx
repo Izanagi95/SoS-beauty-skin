@@ -432,6 +432,33 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
         )}
       </section>
 
+      {product.descrizione && (
+        <details className="card group mt-10 p-5" open>
+          <summary className="flex cursor-pointer list-none items-center justify-between">
+            <h2 className="text-2xl font-medium">Descrizione</h2>
+            <Icon
+              name="chevronDown"
+              className="h-5 w-5 text-muted transition-transform group-open:rotate-180"
+            />
+          </summary>
+          {/* Testo del produttore o del negozio, spesso in inglese: lo diciamo */}
+          <p className="mt-1 text-xs text-muted">Dal produttore, come pubblicato sul sito di origine.</p>
+          <div className="mt-3 space-y-1.5 text-sm leading-relaxed">
+            {product.descrizione.split("\n").map((line, i) =>
+              /:$/.test(line) ? (
+                <p key={i} className="pt-2 font-medium">
+                  {line.replace(/:$/, "")}
+                </p>
+              ) : (
+                <p key={i} className="text-muted">
+                  {line}
+                </p>
+              ),
+            )}
+          </div>
+        </details>
+      )}
+
       {product.ingredienti && (
         <details className="card group mt-10 p-5">
           <summary className="flex cursor-pointer list-none items-center justify-between">

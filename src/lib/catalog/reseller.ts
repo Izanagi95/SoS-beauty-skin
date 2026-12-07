@@ -66,6 +66,42 @@ export function parseListPrices(html: string): Map<string, number> {
   return out;
 }
 
+const decode = (s: string) =>
+  s
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+
+/** Testo di una sezione a fisarmonica della pagina prodotto YesStyle ("Features", "Major Ingredients"), riga per riga. */
+function ysSection(html: string, title: string): string[] {
+  const start = html.search(new RegExp(`_title[^>]*>${title}</h4>`));
+  if (start < 0) return [];
+  const rest = html.slice(start).replace(/^[^>]*>[^<]*<\/h4>/, "");
+  const end = rest.search(/<h4[^>]*_title/);
+  return (end < 0 ? rest.slice(0, 8000) : rest.slice(0, end))
+    .replace(/<(br|\/p|\/li|\/div)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .split("\n")
+    .map((l) => decode(l).replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/**
+ * Descrizione (benefici e modo d'uso) e ingredienti dalla pagina prodotto YesStyle: il JSON-LD
+ * non li contiene (la sua "description" è il testo sulla spedizione).
+ */
+export function parseYesStyleDetails(html: string): { descrizione: string | null; ingredienti: string | null } {
+  const features = ysSection(html, "Features");
+  const ingr = ysSection(html, "Major Ingredients").filter((l) => !/^Ingredients subject to change/i.test(l));
+  const descrizione = features.join("\n").slice(0, 3000) || null;
+  // La lista è la riga lunga con le virgole; le note del negozio restano fuori
+  const ingredienti = ingr.filter((l) => l.split(",").length >= 3).join(", ").slice(0, 5000) || null;
+  return { descrizione, ingredienti };
+}
+
 /** La popolarità di un prodotto è la più alta tra i suoi formati (80ml, mini, jumbo…). */
 export function groupPopularity(pids: string[], pop: Map<string, Popularity>): Popularity | null {
   let best: Popularity | null = null;

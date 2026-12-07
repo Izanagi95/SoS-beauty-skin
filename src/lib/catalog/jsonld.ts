@@ -5,6 +5,7 @@ import {
   cleanTitle,
   extractIngredients,
   isSingleSkincare,
+  shortDescription,
   siteCategory,
   stripHtml,
   type BrandSite,
@@ -112,6 +113,8 @@ export function mapLdProduct(p: LdProduct, url: string, site: BrandSite): Mapped
     brand: { nome: site.nome, slug: slugify(site.nome) },
     categoria: siteCategory(nome, type),
     ingredienti,
+    // Sui rivenditori la description del JSON-LD parla di spedizioni: la descrizione arriva dalla pagina
+    descrizione: site.vendor ? null : shortDescription(descr),
     immagineUrl: ldImage(p.image),
     tags: detectSkinTypes(nome, type, descr.slice(0, 1500)),
     senzaProfumo: detectFragranceFree(ingredienti),

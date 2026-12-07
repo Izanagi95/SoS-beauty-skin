@@ -43,6 +43,8 @@ export interface MappedSiteProduct {
   brand: { nome: string; slug: string };
   categoria: string;
   ingredienti: string | null;
+  /** Descrizione del produttore (benefici, modo d'uso), testo semplice */
+  descrizione?: string | null;
   immagineUrl: string | null;
   tags: string[];
   senzaProfumo: boolean | null;
@@ -51,6 +53,13 @@ export interface MappedSiteProduct {
   fonteUrl: string;
   /** Codice a barre, se il sito lo pubblica (es. nei dati strutturati JSON-LD) */
   ean?: string | null;
+}
+
+/** Descrizione senza la lista ingredienti (che ha il suo campo), al massimo 3000 caratteri. */
+export function shortDescription(text: string): string | null {
+  const cut = text.search(/\b(full )?ingredients?\s*[:\-]/i);
+  const d = (cut > 0 ? text.slice(0, cut) : text).trim().slice(0, 3000);
+  return d.length >= 40 ? d : null;
 }
 
 /** Set, regali, accessori e campioncini: non sono singoli prodotti da recensire. */
@@ -158,6 +167,7 @@ export function mapShopifyProduct(p: ShopifyProduct, site: BrandSite): MappedSit
     brand: { nome: site.nome, slug: slugify(site.nome) },
     categoria: siteCategory(nome, type),
     ingredienti,
+    descrizione: shortDescription(body),
     // Il CDN di Shopify ridimensiona con ?width=
     immagineUrl: image ? `${image}${image.includes("?") ? "&" : "?"}width=600` : null,
     tags: detectSkinTypes(nome, type, tags, body.slice(0, 1500)),

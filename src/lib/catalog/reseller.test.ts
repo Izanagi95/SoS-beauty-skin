@@ -73,3 +73,18 @@ describe("prezzi dalla pagina elenco", () => {
     expect([...parseListPrices(html)]).toEqual([["1", 18.09], ["2", 1234.5]]);
   });
 });
+
+describe("dettagli della pagina prodotto YesStyle", () => {
+  it("prende benefici e ingredienti dalle sezioni della pagina", async () => {
+    const { parseYesStyleDetails } = await import("./reseller");
+    const html =
+      '<h4 class="x_title">Features</h4><div><p>Benefits:</p><p>Calms &amp; soothes sensitive skin.</p></div>' +
+      '<h4 class="x_title">Major Ingredients</h4><div><p>Water, Glycerin, Panthenol, Allantoin</p>' +
+      "<p>Ingredients subject to change at manufacturer&#x27;s discretion.</p></div>" +
+      '<h4 class="x_title">Details</h4><div>Imported from Korea</div>';
+    expect(parseYesStyleDetails(html)).toEqual({
+      descrizione: "Benefits:\nCalms & soothes sensitive skin.",
+      ingredienti: "Water, Glycerin, Panthenol, Allantoin",
+    });
+  });
+});

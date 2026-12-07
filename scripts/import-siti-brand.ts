@@ -26,9 +26,11 @@ import {
   groupPopularity,
   parseListPopularity,
   parseListPrices,
+  parseYesStyleDetails,
   type Popularity,
 } from "../src/lib/catalog/reseller";
 import { storeName } from "../src/lib/catalog/store-name";
+import { detectFragranceFree } from "../src/lib/catalog/attributes";
 import yesstyleBrands from "./data/yesstyle-brands.json";
 
 export const BRAND_SITES: BrandSite[] = [
@@ -321,7 +323,17 @@ async function* fetchLdProducts(site: BrandSite): AsyncGenerator<MappedSiteProdu
     if (html) {
       failures = 0;
       const ld = findLdProduct(html);
-      yield ld ? mapLdProduct(ld, url, site) : null;
+      const m = ld ? mapLdProduct(ld, url, site) : null;
+      if (m && /yesstyle\.com/.test(url)) {
+        // Benefici, modo d'uso e ingredienti sono nelle sezioni della pagina, non nel JSON-LD
+        const d = parseYesStyleDetails(html);
+        m.descrizione = d.descrizione;
+        if (!m.ingredienti && d.ingredienti) {
+          m.ingredienti = d.ingredienti;
+          m.senzaProfumo = detectFragranceFree(d.ingredienti);
+        }
+      }
+      yield m;
     } else {
       yield null;
       // Molte pagine di fila non raggiungibili: il sito ci sta bloccando, meglio fermarsi
@@ -345,6 +357,7 @@ async function upsert(m: MappedSiteProduct, brandId: string, fonte: "sito_brand"
           fonteUrl: existing.fonteUrl ?? m.fonteUrl,
           immagineUrl: existing.immagineUrl ?? m.immagineUrl,
           ingredienti: existing.ingredienti ?? m.ingredienti,
+          descrizione: existing.descrizione ?? m.descrizione ?? null,
           brandId: existing.brandId ?? brandId,
         },
       });
@@ -361,6 +374,7 @@ async function upsert(m: MappedSiteProduct, brandId: string, fonte: "sito_brand"
     fonteUrl: m.fonteUrl,
     // Non sovrascrivere ingredienti già noti con un valore vuoto
     ...(m.ingredienti ? { ingredienti: m.ingredienti, senzaProfumo: m.senzaProfumo } : {}),
+    ...(m.descrizione ? { descrizione: m.descrizione } : {}),
   };
   const current = await prisma.product.findUnique({
     where: { slug: m.slug },
