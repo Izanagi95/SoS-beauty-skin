@@ -43,17 +43,8 @@ export interface SearchHit {
   esterne: { recensioni: number; voto: number | null; negozio: string } | null;
 }
 
-/** Nome leggibile del negozio dall'indirizzo della pagina di origine. */
-export function storeName(url: string | null): string {
-  try {
-    const host = new URL(url ?? "").hostname.replace(/^www\./, "");
-    if (host === "yesstyle.com") return "YesStyle";
-    if (host === "bloomingkoco.com") return "Blooming Koco";
-    return host;
-  } catch {
-    return "negozio";
-  }
-}
+export { storeName } from "@/lib/catalog/store-name";
+import { storeName } from "@/lib/catalog/store-name";
 
 /**
  * Ricerca tollerante agli errori: word_similarity di pg_trgm sul testo normalizzato

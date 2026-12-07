@@ -105,7 +105,10 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
   const reviewHref = `/prodotto/${product.slug}/recensisci`;
   // Pagina del prodotto da cui l'abbiamo importato (sito della marca o rivenditore): link diretto, mai una ricerca
   const sourceLink =
-    product.fonteUrl && (product.fonte === "sito_brand" || product.fonte === "rivenditore")
+    product.fonteUrl &&
+    (product.fonte === "sito_brand" || product.fonte === "rivenditore") &&
+    // Se la stessa pagina è già tra le offerte (con il prezzo), non la ripetiamo
+    !product.offers.some((o) => o.url === product.fonteUrl)
       ? product.fonte === "sito_brand"
         ? `Sito ufficiale ${product.brand?.nome ?? storeName(product.fonteUrl)}`
         : storeName(product.fonteUrl)
@@ -417,7 +420,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                 >
                   <span className="font-medium">{o.negozio}</span>
                   <span className="flex items-center gap-1 font-medium">
-                    {o.prezzo != null ? `${Number(o.prezzo).toFixed(2)} €` : "Vedi prezzo"}
+                    {o.prezzo != null ? Number(o.prezzo).toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : "Vedi prezzo"}
                     <Icon name="arrowRight" className="h-4 w-4 text-muted" />
                   </span>
                 </a>

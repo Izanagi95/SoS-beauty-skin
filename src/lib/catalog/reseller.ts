@@ -50,6 +50,22 @@ export function parseListPopularity(html: string): Map<string, Popularity> {
   return out;
 }
 
+/**
+ * Prezzo in euro di ogni prodotto nella pagina elenco ("18,09 €" è il prezzo attuale, il secondo
+ * è quello pieno prima dello sconto). Solo euro: con altre valute non salviamo niente.
+ */
+export function parseListPrices(html: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const part of html.split(/<a\s+class="[^"]*itemContainer/).slice(1)) {
+    const pid = part.match(/\/info\.html\/pid\.(\d+)/)?.[1];
+    const price = part.match(/>\s*(\d{1,3}(?:\.\d{3})*,\d{2})\s*(?:€|&euro;)\s*</)?.[1];
+    if (!pid || !price || out.has(pid)) continue;
+    const n = Number(price.replace(/\./g, "").replace(",", "."));
+    if (n > 0) out.set(pid, n);
+  }
+  return out;
+}
+
 /** La popolarità di un prodotto è la più alta tra i suoi formati (80ml, mini, jumbo…). */
 export function groupPopularity(pids: string[], pop: Map<string, Popularity>): Popularity | null {
   let best: Popularity | null = null;

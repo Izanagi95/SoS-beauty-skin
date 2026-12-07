@@ -52,10 +52,13 @@ export function ProductCard({ p, showExternal = true }: { p: SearchHit; showExte
               )}
             </>
           ) : (
-            <span>{showExternal && p.esterne ? "Nessuna recensione qui" : "Nessuna recensione"}</span>
+            // Con il voto del negozio già sopra, ripetere "nessuna recensione" toglie solo spazio al prezzo
+            !(showExternal && p.esterne) && <span>Nessuna recensione</span>
           )}
           {p.prezzoMin != null && (
-            <span className="ml-auto shrink-0 font-medium text-foreground">da {p.prezzoMin.toFixed(2)} €</span>
+            <span className="ml-auto shrink-0 font-medium text-foreground">
+              da {p.prezzoMin.toLocaleString("it-IT", { style: "currency", currency: "EUR" })}
+            </span>
           )}
         </div>
       </div>

@@ -62,3 +62,14 @@ describe("filterListLinks", () => {
     expect(filterListLinks([h("whoo-gongjinhyang-cream", 1), h("whoo-bichup-serum", 2)], ["The History of Whoo"])).toHaveLength(2);
   });
 });
+
+describe("prezzi dalla pagina elenco", () => {
+  it("prende il prezzo attuale in euro, non quello pieno", async () => {
+    const { parseListPrices } = await import("./reseller");
+    const html =
+      '<a class="x itemContainer" href="/en/a/info.html/pid.1"><span>18,09 €</span><span>26,08 €</span></a>' +
+      '<a class="x itemContainer" href="/en/b/info.html/pid.2"><span>1.234,50 €</span></a>' +
+      '<a class="x itemContainer" href="/en/c/info.html/pid.3"><span>US$19.99</span></a>';
+    expect([...parseListPrices(html)]).toEqual([["1", 18.09], ["2", 1234.5]]);
+  });
+});

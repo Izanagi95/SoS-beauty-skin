@@ -25,8 +25,10 @@ import {
   filterListLinks,
   groupPopularity,
   parseListPopularity,
+  parseListPrices,
   type Popularity,
 } from "../src/lib/catalog/reseller";
+import { storeName } from "../src/lib/catalog/store-name";
 import yesstyleBrands from "./data/yesstyle-brands.json";
 
 export const BRAND_SITES: BrandSite[] = [
@@ -234,6 +236,8 @@ async function sitemapUrls(site: BrandSite): Promise<string[]> {
 
 /** Popolarità letta dalla pagina elenco: per ogni prodotto, le pagine dei suoi formati e recensioni/voto. */
 const listPopularity: { urls: string[]; pop: Popularity }[] = [];
+/** Prezzo in euro di ogni pagina prodotto della lista. */
+const listPrices: { url: string; prezzo: number }[] = [];
 
 /** Link alle pagine prodotto dalla pagina elenco della marca sul sito del rivenditore. */
 async function listUrls(site: BrandSite): Promise<string[]> {
@@ -249,10 +253,14 @@ async function listUrls(site: BrandSite): Promise<string[]> {
   console.log(`  ${site.nome}: ${kept.length} da aprire su ${pids.size} link (scartati altre marche, set, formati doppi)`);
   const pop = parseListPopularity(html);
   const url = (pid: string) => `${origin}/en/info.html/pid.${pid}`;
+  const prices = parseListPrices(html);
   listPopularity.length = 0;
+  listPrices.length = 0;
   for (const it of kept) {
     const p = groupPopularity(it.pids, pop);
     if (p) listPopularity.push({ urls: it.pids.map(url), pop: p });
+    // Il prezzo è del formato preciso: va al prodotto importato da quella pagina
+    for (const pid of it.pids) if (prices.has(pid)) listPrices.push({ url: url(pid), prezzo: prices.get(pid)! });
   }
   return kept.map((it) => url(it.pid));
 }
@@ -272,6 +280,22 @@ async function savePopularity(site: BrandSite): Promise<number> {
     }
   } catch (e) {
     console.warn(`  ${site.nome}: popolarità non salvata (${(e as Error).message.split("\n").pop()})`);
+  }
+  try {
+    const negozio = storeName(site.listaUrl!);
+    let prezzi = 0;
+    for (const { url, prezzo } of listPrices) {
+      // Un'offerta per negozio e prodotto: si aggiorna il prezzo, altrimenti si crea
+      const updated = await prisma.$executeRaw`
+        UPDATE offers o SET prezzo = ${prezzo}, url = ${url}, aggiornato_il = now()
+        FROM products p WHERE o.product_id = p.id AND p.fonte_url = ${url} AND o.negozio = ${negozio}`;
+      prezzi += updated || (await prisma.$executeRaw`
+        INSERT INTO offers (id, product_id, negozio, url, prezzo, aggiornato_il)
+        SELECT gen_random_uuid(), p.id, ${negozio}, ${url}, ${prezzo}, now() FROM products p WHERE p.fonte_url = ${url}`);
+    }
+    console.log(`  ${site.nome}: prezzo salvato per ${prezzi} prodotti`);
+  } catch (e) {
+    console.warn(`  ${site.nome}: prezzi non salvati (${(e as Error).message.split("\n").pop()})`);
   }
   return saved;
 }
