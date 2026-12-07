@@ -355,7 +355,7 @@ async function* fetchLdProducts(site: BrandSite): AsyncGenerator<MappedSiteProdu
         return;
       }
     }
-    await sleep(site.vendor ? 4000 : 1500); // con i rivenditori ancora più piano
+    await sleep(site.vendor ? 6000 : 1500); // con i rivenditori ancora più piano
   }
 }
 
@@ -472,7 +472,7 @@ async function main() {
       if (site.listaUrl) console.log(`  ${site.nome}: popolarità salvata per ${await savePopularity(site)} prodotti`);
     }
     totale += seen.size;
-    await sleep(site.vendor ? 5000 : 2000);
+    await sleep(site.vendor ? 30_000 : 2000);
   };
   const deferred: BrandSite[] = [];
   // --da <marca>: riparte da quella marca (per riprendere un import interrotto)
