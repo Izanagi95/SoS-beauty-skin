@@ -158,15 +158,23 @@ export const RESELLER_SITES: BrandSite[] = [
 const UA ="SoSBeautySkin/0.1 (import catalogo)";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Domini che ci hanno risposto 429: li lasciamo riposare e li riproviamo alla fine. */
+const blocked = new Set<string>();
+
 async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
   const seenHandles = new Set<string>();
   for (let page = 1; page <= 20; page++) {
     const url = `https://${dominio}/products.json?limit=250&page=${page}`;
     let res: Response | null = null;
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       res = await fetch(url, { headers: { "user-agent": UA, accept: "application/json" } });
       if (res.status !== 429) break;
-      await sleep(5000 * 2 ** attempt); // limite di richieste: aspetta sempre di più
+      await sleep(5000);
+    }
+    if (res?.status === 429) {
+      blocked.add(dominio);
+      console.warn(`  ${dominio}: troppe richieste (429), lo riprovo alla fine`);
+      return;
     }
     if (!res?.ok) {
       console.warn(`  ${dominio}: HTTP ${res?.status} a pagina ${page}, mi fermo`);
@@ -318,6 +326,11 @@ async function* fetchLdProducts(site: BrandSite): AsyncGenerator<MappedSiteProdu
       }).catch(() => null);
       if (res?.ok) html = await res.text().catch(() => null);
       if (res?.status !== 429) break;
+      if (attempt === 2) {
+        blocked.add(site.dominio);
+        console.warn(`  ${site.nome}: troppe richieste (429), lo riprovo alla fine`);
+        return;
+      }
       await sleep(30_000 * (attempt + 1)); // il sito chiede di rallentare
     }
     if (html) {
@@ -418,8 +431,7 @@ async function main() {
     console.log(`Fatto: popolarità per ${totale} prodotti.`);
     return;
   }
-  for (const site of [...BRAND_SITES, ...RESELLER_SITES]) {
-    if (only && slugify(site.nome) !== only) continue;
+  const importSite = async (site: BrandSite) => {
     const seen = new Map<string, MappedSiteProduct>();
     let letti = 0;
     const source = site.sitemap || site.listaUrl
@@ -461,6 +473,34 @@ async function main() {
     }
     totale += seen.size;
     await sleep(site.vendor ? 5000 : 2000);
+  };
+  const deferred: BrandSite[] = [];
+  // --da <marca>: riparte da quella marca (per riprendere un import interrotto)
+  const from = args.includes("--da") ? args[args.indexOf("--da") + 1] : undefined;
+  let started = !from;
+  for (const site of [...BRAND_SITES, ...RESELLER_SITES]) {
+    if (only && slugify(site.nome) !== only) continue;
+    if (!started && slugify(site.nome) !== from) continue;
+    started = true;
+    if (blocked.has(site.dominio)) {
+      deferred.push(site);
+      continue;
+    }
+    await importSite(site);
+    if (blocked.has(site.dominio)) deferred.push(site);
+  }
+  // Giro finale sui siti che ci avevano bloccati, dopo una pausa
+  if (deferred.length) {
+    console.log(`Riprovo ${deferred.length} siti bloccati fra 15 minuti: ${deferred.map((s) => s.nome).join(", ")}`);
+    await sleep(15 * 60_000);
+    blocked.clear();
+    for (const site of deferred) {
+      if (blocked.has(site.dominio)) {
+        console.warn(`  ${site.nome}: ancora bloccato, salto`);
+        continue;
+      }
+      await importSite(site);
+    }
   }
   console.log(`Fatto: ${totale} prodotti ${dry ? "da importare" : "importati"}.`);
 }
