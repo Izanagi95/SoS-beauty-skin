@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ProductImage } from "@/components/ProductImage";
 import { Stars } from "@/components/Stars";
+import { SKIN_TYPES } from "@/lib/catalog/attributes";
+import { setSkinType } from "@/lib/favorites/actions";
 import { signOut } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -27,7 +30,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 export default async function ProfilePage(props: PageProps<"/profilo">) {
   const sp = await props.searchParams;
   const user = await requireUser("/profilo");
-  const [profile, reviews, products] = await Promise.all([
+  const [profile, reviews, products, preferiti] = await Promise.all([
     prisma.profile.findUniqueOrThrow({ where: { userId: user.id } }),
     prisma.review.findMany({
       where: { userId: user.id },
@@ -35,6 +38,13 @@ export default async function ProfilePage(props: PageProps<"/profilo">) {
       include: { product: { select: { nome: true, slug: true } }, receipt: { select: { esito: true } } },
     }),
     prisma.product.findMany({ where: { creatoDa: user.id }, orderBy: { creatoIl: "desc" } }),
+    prisma.favorite.findMany({
+      where: { userId: user.id, product: { stato: "approvata" } },
+      orderBy: { creatoIl: "desc" },
+      include: {
+        product: { select: { nome: true, slug: true, immagineUrl: true, brand: { select: { nome: true } } } },
+      },
+    }),
   ]);
   const nome = profile.nome ?? "";
   const verificate = reviews.filter((r) => r.verificata).length;
@@ -96,6 +106,63 @@ export default async function ProfilePage(props: PageProps<"/profilo">) {
           +{POINTS.recensioneApprovata} punti per recensione pubblicata · +{POINTS.scontrinoVerificato} per scontrino
           verificato · +{POINTS.prodottoApprovato} per prodotto aggiunto
         </p>
+      </section>
+
+      <section aria-labelledby="pelle" className="card mt-3 p-5">
+        <h2 id="pelle" className="text-lg font-medium">
+          La mia pelle
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          Ricerca e prodotti di tendenza partono già filtrati per il tuo tipo di pelle. Puoi sempre scegliere
+          &quot;Tutte le pelli&quot;.
+        </p>
+        <form action={setSkinType} className="mt-3 flex flex-wrap gap-2">
+          {[["", "Non indicato"] as const, ...Object.entries(SKIN_TYPES)].map(([id, label]) => {
+            const active = (profile.tipoPelle ?? "") === id;
+            return (
+              <button
+                key={id || "nessuno"}
+                name="tipoPelle"
+                value={id}
+                aria-pressed={active}
+                className={`rounded-full px-3.5 py-1.5 text-sm ${active ? "bg-accent text-white dark:text-stone-950" : "border border-border hover:bg-surface"}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </form>
+      </section>
+
+      <section aria-labelledby="preferiti" className="mt-10">
+        <h2 id="preferiti" className="text-2xl font-medium">
+          I miei preferiti
+        </h2>
+        {preferiti.length === 0 ? (
+          <p className="card mt-4 flex items-center gap-3 p-5 text-sm text-muted">
+            <Icon name="heart" className="h-5 w-5 text-accent" />
+            Tocca &quot;Salva&quot; nella scheda di un prodotto per ritrovarlo qui.
+          </p>
+        ) : (
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {preferiti.map(({ product: p, productId }) => (
+              <li key={productId}>
+                <Link
+                  href={`/prodotto/${p.slug}`}
+                  className="card flex items-center gap-3 p-3 text-sm transition-shadow hover:shadow-md"
+                >
+                  <ProductImage src={p.immagineUrl} alt="" size={56} />
+                  <span className="min-w-0">
+                    {p.brand && (
+                      <span className="block truncate text-xs uppercase tracking-wide text-muted">{p.brand.nome}</span>
+                    )}
+                    <span className="line-clamp-2 font-medium">{p.nome}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="mie" className="mt-10">

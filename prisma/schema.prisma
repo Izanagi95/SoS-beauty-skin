@@ -46,6 +46,8 @@ model Product {
   brandId          String?          @map("brand_id") @db.Uuid
   brand            Brand?           @relation(fields: [brandId], references: [id])
   categoria        String?
+  /// Descrizione del produttore (sito della marca o rivenditore), testo semplice
+  descrizione      String?
   ingredienti      String?
   immagineUrl      String?          @map("immagine_url")
   /// Foto del retro (ingredienti) per i prodotti aggiunti dagli utenti
@@ -70,6 +72,7 @@ model Product {
 
   offers    Offer[]
   reviews   Review[]
+  preferiti Favorite[]
   summary   Summary?
   embedding ProductImageEmbedding?
   clicks    Click[]
@@ -100,9 +103,25 @@ model Profile {
   punti   Int      @default(0)
   badge   String[] @default([])
   ruolo   UserRole @default(utente)
-  reviews Review[]
+  /// Tipo di pelle scelto nel profilo (chiave di SKIN_TYPES): filtra già ricerca e tendenze
+  tipoPelle String?    @map("tipo_pelle")
+  reviews   Review[]
+  preferiti Favorite[]
 
   @@map("profiles")
+}
+
+/// Prodotti salvati da un utente (la sua lista dei desideri o la sua routine)
+model Favorite {
+  userId    String   @map("user_id") @db.Uuid
+  user      Profile  @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  productId String   @map("product_id") @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  creatoIl  DateTime @default(now()) @map("creato_il")
+
+  @@id([userId, productId])
+  @@index([productId])
+  @@map("favorites")
 }
 
 model Review {

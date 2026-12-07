@@ -29,7 +29,9 @@ export async function sendMagicLink(_: AuthState, form: FormData): Promise<AuthS
   if (!email.success) return { error: email.error.issues[0].message };
   const next = safeNext(form.get("next"));
   const ip = clientIp(await headers());
-  if (!rateLimit(`login:${ip}`, 10, 15 * 60_000) || !rateLimit(`login:${email.data}`, 5, 15 * 60_000)) {
+  // Il limite per IP protegge l'invio delle email: il login di sviluppo non ne manda (e i test accedono molte volte)
+  const ipOk = features.devAuth || rateLimit(`login:${ip}`, 10, 15 * 60_000);
+  if (!ipOk || !rateLimit(`login:${email.data}`, 5, 15 * 60_000)) {
     return { error: "Troppi tentativi, riprova tra qualche minuto." };
   }
 

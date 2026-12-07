@@ -10,6 +10,7 @@ export async function exportUserData(userId: string) {
   const profile = await prisma.profile.findUnique({
     where: { userId },
     include: {
+      preferiti: { include: { product: { select: { nome: true, slug: true } } } },
       reviews: {
         include: {
           product: { select: { nome: true, slug: true } },
@@ -31,7 +32,13 @@ export async function exportUserData(userId: string) {
       nome: profile.nome,
       punti: profile.punti,
       badge: profile.badge,
+      tipoPelle: profile.tipoPelle,
     },
+    preferiti: profile.preferiti.map((f) => ({
+      prodotto: f.product.nome,
+      link: `/prodotto/${f.product.slug}`,
+      salvatoIl: f.creatoIl,
+    })),
     recensioni: profile.reviews.map((r) => ({
       prodotto: r.product.nome,
       link: `/prodotto/${r.product.slug}`,

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
 import { Icon } from "@/components/Icon";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
+import { ALL_SKINS, skinFilter } from "@/lib/favorites/skin";
 import { CATEGORY_LABELS } from "@/lib/catalog/obf";
 import { searchProducts } from "@/lib/search/search";
 
@@ -23,7 +24,7 @@ export default async function TrendingPage(props: PageProps<"/tendenze">) {
   const cat = one(sp.categoria);
   const categoria = cat && cat in CATEGORY_LABELS ? cat : undefined;
   const pelleRaw = one(sp.pelle);
-  const pelle = pelleRaw && pelleRaw in SKIN_TYPES ? pelleRaw : undefined;
+  const { pelle } = await skinFilter(pelleRaw);
   const page = Math.max(1, Number(one(sp.pagina)) || 1);
 
   const results = await searchProducts({
@@ -41,7 +42,9 @@ export default async function TrendingPage(props: PageProps<"/tendenze">) {
     const c = "categoria" in next ? next.categoria : categoria;
     const s = "pelle" in next ? next.pelle : pelle;
     if (c) p.set("categoria", c);
+    // "tutte" serve solo a scavalcare il tipo di pelle del profilo
     if (s) p.set("pelle", s);
+    else if (pelle || pelleRaw === ALL_SKINS) p.set("pelle", ALL_SKINS);
     if (next.pagina && next.pagina > 1) p.set("pagina", String(next.pagina));
     const q = p.toString();
     return q ? `/tendenze?${q}` : "/tendenze";

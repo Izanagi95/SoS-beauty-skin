@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
 import { SearchBox } from "@/components/SearchBox";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
+import { ALL_SKINS, skinFilter } from "@/lib/favorites/skin";
 import { searchProducts, SORTS, type Sort } from "@/lib/search/search";
 import { Icon } from "@/components/Icon";
 
@@ -31,7 +32,7 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
   const sort = sortRaw && sortRaw in SORTS ? (sortRaw as Sort) : undefined;
   const page = Math.max(1, Number(one(sp.pagina)) || 1);
 
-  const validPelle = pelle && pelle in SKIN_TYPES ? pelle : undefined;
+  const { pelle: validPelle, fromProfile } = await skinFilter(pelle);
   const results = await searchProducts({
     q,
     pelle: validPelle,
@@ -70,13 +71,13 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
 
       {/* Filtri rapidi: un tocco, senza moduli */}
       <nav aria-label="Tipo di pelle" className="-mx-4 mt-4 flex gap-2 overflow-x-auto chip-scroll px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Link href={withParam("pelle", null)} className={chip(!validPelle)} aria-current={!validPelle ? "true" : undefined}>
+        <Link href={withParam("pelle", ALL_SKINS)} className={chip(!validPelle)} aria-current={!validPelle ? "true" : undefined}>
           Tutte le pelli
         </Link>
         {Object.entries(SKIN_TYPES).map(([id, label]) => (
           <Link
             key={id}
-            href={withParam("pelle", validPelle === id ? null : id)}
+            href={withParam("pelle", validPelle === id ? ALL_SKINS : id)}
             className={chip(validPelle === id)}
             aria-current={validPelle === id ? "true" : undefined}
           >
@@ -84,6 +85,15 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
           </Link>
         ))}
       </nav>
+      {fromProfile && (
+        <p className="mt-1 text-xs text-muted">
+          Filtrato per il tipo di pelle del tuo{" "}
+          <Link href="/profilo" className="underline underline-offset-2">
+            profilo
+          </Link>
+          .
+        </p>
+      )}
 
       <details className="group mt-3" open={activeFilters > (validPelle ? 1 : 0)}>
         <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full px-1 py-1 text-sm font-medium text-muted hover:text-foreground">
@@ -92,7 +102,7 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
         </summary>
         <form method="get" className="card mt-2 grid gap-4 p-4 text-sm sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
           {q && <input type="hidden" name="q" value={q} />}
-          {validPelle && <input type="hidden" name="pelle" value={validPelle} />}
+          {(validPelle || pelle === ALL_SKINS) && <input type="hidden" name="pelle" value={validPelle ?? ALL_SKINS} />}
           <label>
             <span className="label">Ordina per</span>
             <select name="ordina" defaultValue={sort ?? ""} className="input !py-2">

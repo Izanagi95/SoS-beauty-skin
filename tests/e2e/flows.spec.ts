@@ -453,3 +453,28 @@ test("dove comprarlo: solo link al prodotto esatto, niente ricerche generiche", 
   const bad = await request.get(`/vai/${id}?negozio=aliexpress`, { maxRedirects: 0 });
   expect(bad.status()).toBeGreaterThanOrEqual(400);
 });
+
+test("preferiti e tipo di pelle nel profilo", async ({ page }) => {
+  const productPath = await firstProductPath(page);
+  await page.goto(productPath);
+  // Senza accesso il cuore porta al login
+  await page.getByRole("button", { name: "Salva" }).click();
+  await expect(page).toHaveURL(/\/accedi/);
+
+  await login(page, `pref-${Date.now()}@test.local`, productPath);
+  const salva = page.getByRole("button", { name: "Salva" });
+  await salva.click();
+  await expect(page.getByRole("button", { name: "Salvato" })).toHaveAttribute("aria-pressed", "true");
+  const nome = await page.getByRole("heading", { level: 1 }).textContent();
+
+  await page.goto("/profilo");
+  await expect(page.getByRole("region", { name: "I miei preferiti" }).getByText(nome!.trim())).toBeVisible();
+
+  await page.getByRole("button", { name: "Pelle secca" }).click();
+  await expect(page.getByRole("button", { name: "Pelle secca" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/cerca");
+  await expect(page.getByRole("link", { name: "Pelle secca" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByText("Filtrato per il tipo di pelle del tuo")).toBeVisible();
+  await page.getByRole("link", { name: "Tutte le pelli" }).click();
+  await expect(page.getByRole("link", { name: "Tutte le pelli" })).toHaveAttribute("aria-current", "true");
+});

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductImage } from "@/components/ProductImage";
 import { ZoomableImage } from "@/components/ImageZoom";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { ShareButton } from "@/components/ShareButton";
 import { Stars } from "@/components/Stars";
 import type { SummaryPoint } from "@/lib/ai/summary";
@@ -232,6 +233,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             <Link href={reviewHref} className="btn-primary flex-1 sm:flex-none">
               <Icon name="pen" /> Scrivi una recensione
             </Link>
+            <FavoriteButton productId={product.id} />
             <ShareButton
               title={nome}
               text={
