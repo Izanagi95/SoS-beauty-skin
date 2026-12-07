@@ -472,13 +472,15 @@ async function main() {
       if (site.listaUrl) console.log(`  ${site.nome}: popolarità salvata per ${await savePopularity(site)} prodotti`);
     }
     totale += seen.size;
-    await sleep(site.vendor ? 30_000 : 2000);
+    await sleep(site.vendor ? 30_000 : 20_000);
   };
   const deferred: BrandSite[] = [];
   // --da <marca>: riparte da quella marca (per riprendere un import interrotto)
   const from = args.includes("--da") ? args[args.indexOf("--da") + 1] : undefined;
   let started = !from;
-  for (const site of [...BRAND_SITES, ...RESELLER_SITES]) {
+  // --solo-marche: solo i siti ufficiali, senza rivenditori (YesStyle si può importare in parallelo)
+  const sites = args.includes("--solo-marche") ? BRAND_SITES : [...BRAND_SITES, ...RESELLER_SITES];
+  for (const site of sites) {
     if (only && slugify(site.nome) !== only) continue;
     if (!started && slugify(site.nome) !== from) continue;
     started = true;
