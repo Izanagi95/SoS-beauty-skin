@@ -152,7 +152,9 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
             {(product.categoria || productType(product.nome)) && (
               <span className="rounded-full border border-border px-2.5 py-1 text-muted">
-                {productType(product.nome) ?? CATEGORY_LABELS[product.categoria!] ?? product.categoria}
+                {productType(product.nome) ??
+                  CATEGORY_LABELS[product.categoria!] ??
+                  product.categoria}
               </span>
             )}
             {product.tags.map((t) => (
@@ -193,7 +195,32 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
               </div>
             ) : (
               <p className="text-sm text-muted">
-                Ancora nessuna recensione. Se l&apos;hai usato, la tua sarà la prima.
+                Ancora nessuna recensione qui. Se l&apos;hai usato, la tua sarà la prima.
+              </p>
+            )}
+            {product.recensioniEsterne != null && product.fonteUrl && (
+              // Dato del negozio, non nostro: lo diciamo e rimandiamo alla pagina esatta
+              <p className="mt-3 border-t border-border pt-3 text-sm text-muted">
+                Sul negozio:{" "}
+                {product.votoEsterno != null && (
+                  <>
+                    <span className="text-amber-500">★</span>{" "}
+                    <span className="font-medium text-foreground">
+                      {product.votoEsterno.toLocaleString("it-IT")}
+                    </span>{" "}
+                    ·{" "}
+                  </>
+                )}
+                {product.recensioniEsterne.toLocaleString("it-IT")} recensioni su{" "}
+                {storeName(product.fonteUrl)}{" "}
+                <a
+                  href={`/vai/${product.id}?fonte=1`}
+                  rel="sponsored nofollow noopener"
+                  target="_blank"
+                  className="font-medium text-accent underline-offset-2 hover:underline"
+                >
+                  Leggile
+                </a>
               </p>
             )}
           </div>
@@ -228,33 +255,40 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
         </div>
       )}
 
-      <section aria-labelledby="riassunto" className="card mt-10 p-5 sm:p-6">
-        <h2 id="riassunto" className="text-2xl font-medium">
-          In sintesi
-        </h2>
-        {summary ? (
-          <>
-            <div className="mt-5 grid gap-6 sm:grid-cols-3">
-              <PointList title="Pro" points={summary.pro} tone="pro" />
-              <PointList title="Contro" points={summary.contro} tone="contro" />
-              <PointList title="Difetti dopo mesi d'uso" points={summary.difetti} tone="difetti" />
-            </div>
-            <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
-              Riassunto generato dall&apos;IA da {summary.nRecensioni} recensioni approvate. Il
-              numero indica quante recensioni riportano ogni punto.
+      {/* Senza recensioni il riquadro ripeterebbe solo "nessuna recensione": lo mostriamo dalla prima */}
+      {stats.total > 0 && (
+        <section aria-labelledby="riassunto" className="card mt-10 p-5 sm:p-6">
+          <h2 id="riassunto" className="text-2xl font-medium">
+            In sintesi
+          </h2>
+          {summary ? (
+            <>
+              <div className="mt-5 grid gap-6 sm:grid-cols-3">
+                <PointList title="Pro" points={summary.pro} tone="pro" />
+                <PointList title="Contro" points={summary.contro} tone="contro" />
+                <PointList
+                  title="Difetti dopo mesi d'uso"
+                  points={summary.difetti}
+                  tone="difetti"
+                />
+              </div>
+              <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
+                Riassunto generato dall&apos;IA da {summary.nRecensioni} recensioni approvate. Il
+                numero indica quante recensioni riportano ogni punto.
+              </p>
+            </>
+          ) : stats.total >= MIN_REVIEWS_FOR_SUMMARY ? (
+            <p className="mt-2 text-sm text-muted">
+              Il riassunto delle {stats.total} recensioni è in preparazione.
             </p>
-          </>
-        ) : stats.total >= MIN_REVIEWS_FOR_SUMMARY ? (
-          <p className="mt-2 text-sm text-muted">
-            Il riassunto delle {stats.total} recensioni è in preparazione.
-          </p>
-        ) : (
-          <p className="mt-2 text-sm text-muted">
-            Il riassunto compare dopo {MIN_REVIEWS_FOR_SUMMARY} recensioni approvate (ora{" "}
-            {stats.total}). Non generiamo mai schede senza recensioni reali.
-          </p>
-        )}
-      </section>
+          ) : (
+            <p className="mt-2 text-sm text-muted">
+              Il riassunto compare dopo {MIN_REVIEWS_FOR_SUMMARY} recensioni approvate (ora{" "}
+              {stats.total}). Non generiamo mai schede senza recensioni reali.
+            </p>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="recensioni" className="mt-10">
         <div className="flex items-end justify-between gap-4">

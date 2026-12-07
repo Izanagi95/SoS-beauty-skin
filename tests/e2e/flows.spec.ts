@@ -32,7 +32,7 @@ test("ricerca con autocompletamento → scheda prodotto", async ({ page }) => {
   await option.click();
   await expect(page).toHaveURL(/\/prodotto\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "In sintesi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Recensioni/ })).toBeVisible();
 });
 
 test("foto ingrandibile dalla lista senza lasciarla; indietro chiude la foto", async ({ page }) => {

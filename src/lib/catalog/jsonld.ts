@@ -80,6 +80,17 @@ function ldImage(img: LdProduct["image"]): string | null {
   return url.startsWith("//") ? `https:${url}` : url;
 }
 
+const compactName = (s: string) =>
+  s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Stessa marca scritta in modo diverso: "Realbarrier" e "real-barrier", "3W CLINIC" e "3w-clinic". */
+export function sameBrand(brand: string, vendor: RegExp): boolean {
+  const b = compactName(brand);
+  if (!b) return false;
+  const alts = vendor.source.replace(/^\^\(?|\)?\$$/g, "").split("|");
+  return alts.some((a) => compactName(a.replace(/\\.|[?*+]/g, "")) === b);
+}
+
 /** Converte il Product JSON-LD di una pagina prodotto; null se non è un singolo prodotto skincare. */
 export function mapLdProduct(p: LdProduct, url: string, site: BrandSite): MappedSiteProduct | null {
   const raw = stripHtml(p.name ?? "").trim();
@@ -88,7 +99,8 @@ export function mapLdProduct(p: LdProduct, url: string, site: BrandSite): Mapped
   // Pagine di un rivenditore: solo i prodotti della marca cercata
   if (site.vendor) {
     const brand = [p.brand ?? []].flat().map((b) => (typeof b === "string" ? b : (b.name ?? "")))[0] ?? "";
-    if (!site.vendor.test(brand.trim()) && !site.vendor.test(slugify(brand))) return null;
+    if (!site.vendor.test(brand.trim()) && !site.vendor.test(slugify(brand)) && !sameBrand(brand, site.vendor))
+      return null;
   }
   const nome = cleanTitle(raw, site.nome);
   if (nome.length < 3) return null;

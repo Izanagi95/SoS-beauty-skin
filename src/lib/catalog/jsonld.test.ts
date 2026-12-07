@@ -54,3 +54,13 @@ describe("mapLdProduct", () => {
     expect(mapLdProduct({ name: "Body Wash Charcoal" }, "u", site)).toBeNull();
   });
 });
+
+describe("sameBrand", () => {
+  it("riconosce la marca scritta in modo diverso", async () => {
+    const { sameBrand } = await import("./jsonld");
+    expect(sameBrand("Realbarrier", /^(real-barrier|real-barrier)$/i)).toBe(true);
+    expect(sameBrand("Some By Mi", /^some ?by ?mi$/i)).toBe(true);
+    expect(sameBrand("Clé de Peau Beauté", /^(cle-de-peau-beaute)$/i)).toBe(true);
+    expect(sameBrand("COSRX", /^(real-barrier)$/i)).toBe(false);
+  });
+});

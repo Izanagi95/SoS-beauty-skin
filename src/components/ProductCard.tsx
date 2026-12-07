@@ -7,7 +7,7 @@ import { ProductImage } from "./ProductImage";
 import { Stars } from "./Stars";
 
 /** Scheda ad altezza fissa: nella griglia tutte le schede hanno la stessa misura. */
-export function ProductCard({ p, showExternal = false }: { p: SearchHit; showExternal?: boolean }) {
+export function ProductCard({ p, showExternal = true }: { p: SearchHit; showExternal?: boolean }) {
   const tipo = productType(p.nome);
   return (
     <Link
