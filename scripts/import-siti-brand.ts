@@ -161,15 +161,29 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Domini che ci hanno risposto 429: li lasciamo riposare e li riproviamo alla fine. */
 const blocked = new Set<string>();
 
+/** Con un 429 aspettiamo un'ora e riproviamo lo stesso indirizzo, fino a 6 volte (l'import può durare la notte). */
+const PAUSA_BLOCCO = 60 * 60_000;
+const MAX_ATTESE = 6;
+const PAGE_SIZE = 50;
+
+async function waitBlock(chi: string, attesa: number): Promise<boolean> {
+  if (attesa >= MAX_ATTESE) return false;
+  console.warn(`  ${chi}: troppe richieste (429), aspetto un'ora e riprendo da qui (${attesa + 1}/${MAX_ATTESE}) ${new Date().toLocaleTimeString("it-IT")}`);
+  await sleep(PAUSA_BLOCCO);
+  return true;
+}
+
 async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
   const seenHandles = new Set<string>();
-  for (let page = 1; page <= 20; page++) {
-    const url = `https://${dominio}/products.json?limit=250&page=${page}`;
+  for (let page = 1; page <= 100; page++) {
+    const url = `https://${dominio}/products.json?limit=${PAGE_SIZE}&page=${page}`;
     let res: Response | null = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      res = await fetch(url, { headers: { "user-agent": UA, accept: "application/json" } });
-      if (res.status !== 429) break;
-      await sleep(5000);
+    for (let attesa = 0; ; attesa++) {
+      res = await fetch(url, {
+        headers: { "user-agent": UA, accept: "application/json" },
+        signal: AbortSignal.timeout(60_000),
+      }).catch(() => null);
+      if (res?.status !== 429 || !(await waitBlock(dominio, attesa))) break;
     }
     if (res?.status === 429) {
       blocked.add(dominio);
@@ -187,8 +201,8 @@ async function* fetchProducts(dominio: string): AsyncGenerator<ShopifyProduct> {
     if (!fresh.length) return;
     for (const p of fresh) seenHandles.add(p.handle!);
     yield* fresh;
-    if (data.products.length < 250) return;
-    await sleep(4000);
+    if (data.products.length < PAGE_SIZE) return;
+    await sleep(8000);
   }
 }
 
@@ -251,8 +265,12 @@ const listPrices: { url: string; prezzo: number }[] = [];
 
 /** Link alle pagine prodotto dalla pagina elenco della marca sul sito del rivenditore. */
 async function listUrls(site: BrandSite): Promise<string[]> {
-  const res = await fetch(site.listaUrl!, { headers: { "user-agent": BROWSER_UA } });
-  if (!res.ok) return [];
+  let res: Response | null = null;
+  for (let attesa = 0; ; attesa++) {
+    res = await fetch(site.listaUrl!, { headers: { "user-agent": BROWSER_UA } }).catch(() => null);
+    if (res?.status !== 429 || !(await waitBlock(site.nome, attesa))) break;
+  }
+  if (!res?.ok) return [];
   const origin = new URL(site.listaUrl!).origin;
   const html = await res.text();
   const hrefs = [...html.matchAll(/href="([^"]*\/info\.html\/pid\.\d+)"/g)].map((m) => m[1]);
@@ -318,7 +336,7 @@ async function* fetchLdProducts(site: BrandSite): AsyncGenerator<MappedSiteProdu
   for (const [i, url] of urls.entries()) {
     if (i && i % 20 === 0) console.log(`  … ${i}/${urls.length}`);
     let html: string | null = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attesa = 0; ; attesa++) {
       // Tempo massimo per pagina: un sito che non risponde non deve bloccare l'import
       const res = await fetch(url, {
         headers: { "user-agent": BROWSER_UA, accept: "text/html" },
@@ -326,12 +344,10 @@ async function* fetchLdProducts(site: BrandSite): AsyncGenerator<MappedSiteProdu
       }).catch(() => null);
       if (res?.ok) html = await res.text().catch(() => null);
       if (res?.status !== 429) break;
-      if (attempt === 2) {
+      if (!(await waitBlock(site.nome, attesa))) {
         blocked.add(site.dominio);
-        console.warn(`  ${site.nome}: troppe richieste (429), lo riprovo alla fine`);
         return;
       }
-      await sleep(30_000 * (attempt + 1)); // il sito chiede di rallentare
     }
     if (html) {
       failures = 0;
