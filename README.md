@@ -22,6 +22,7 @@ Copia `.env.example` in `.env` e usa `postgresql://postgres:postgres@localhost:5
 Senza Supabase l'accesso è in **modalità sviluppo**: basta un'email qualsiasi. Metti la tua email in `ADMIN_EMAILS` per vedere `/admin`.
 
 Da dove vengono i dati prodotto, licenze e aggiornamento: [FONTI_DATI.md](FONTI_DATI.md).
+Programmi di affiliazione (da attivare dopo l'acquisto del dominio): [AFFILIAZIONI.md](AFFILIAZIONI.md).
 
 ## Variabili d'ambiente
 
