@@ -478,3 +478,21 @@ test("preferiti e tipo di pelle nel profilo", async ({ page }) => {
   await page.getByRole("link", { name: "Tutte le pelli" }).click();
   await expect(page.getByRole("link", { name: "Tutte le pelli" })).toHaveAttribute("aria-current", "true");
 });
+
+test("recensione veloce: una stella nella scheda apre il modulo con il voto scelto, il testo è facoltativo", async ({
+  page,
+}) => {
+  const productPath = await firstProductPath(page);
+  await login(page, `veloce-${Date.now()}@test.local`, productPath);
+  await page.getByRole("link", { name: "Dai 4 stelle" }).click();
+  await expect(page.getByRole("radio", { name: "4 stelle" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Invia recensione" }).click();
+  await expect(page).toHaveURL(/\/profilo/);
+});
+
+test("filtro per problema della pelle", async ({ page }) => {
+  await page.goto("/cerca");
+  await page.getByRole("navigation", { name: "Problema della pelle" }).getByRole("link", { name: "Acne e imperfezioni" }).click();
+  await expect(page).toHaveURL(/problema=acne/);
+  await expect(page.getByRole("link", { name: "Acne e imperfezioni" })).toHaveAttribute("aria-current", "true");
+});

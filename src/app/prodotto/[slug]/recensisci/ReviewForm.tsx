@@ -24,7 +24,6 @@ interface Draft {
 const TEXT_FIELDS = ["testo", "pro", "contro", "mesiUtilizzo"] as const;
 
 const VOTO_LABEL = ["", "Pessimo", "Deludente", "Nella media", "Buono", "Ottimo"];
-const MIN_TESTO = 40;
 
 function FieldError({ msg }: { msg?: string }) {
   return msg ? <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">{msg}</p> : null;
@@ -47,11 +46,18 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
   );
 }
 
-export function ReviewForm({ productId, initial }: { productId: string; initial?: Initial }) {
+export function ReviewForm({
+  productId,
+  initial,
+  startVoto,
+}: {
+  productId: string;
+  initial?: Initial;
+  startVoto?: number;
+}) {
   const [state, action, pending] = useActionState<ReviewFormState, FormData>(submitReview, {});
-  const [voto, setVoto] = useState(initial?.voto ?? 0);
+  const [voto, setVoto] = useState(initial?.voto ?? startVoto ?? 0);
   const [hover, setHover] = useState(0);
-  const [len, setLen] = useState(initial?.testo.length ?? 0);
   const [file, setFile] = useState<string | null>(null);
   const fe = state.fieldErrors ?? {};
   const shown = hover || voto;
@@ -87,8 +93,7 @@ export function ReviewForm({ productId, initial }: { productId: string; initial?
       if (el && d[n]) el.value = d[n];
     }
     // localStorage esiste solo nel browser: il ripristino va fatto dopo l'idratazione
-    setVoto(d.voto);
-    setLen(d.testo.trim().length);
+    if (d.voto) setVoto(d.voto);
     setRestored(true);
   }, [draftKey, initial]);
 
@@ -116,7 +121,6 @@ export function ReviewForm({ productId, initial }: { productId: string; initial?
               writeDraft(draftKey, null);
               formRef.current?.reset();
               setVoto(0);
-              setLen(0);
               setRestored(false);
               setDirty(false);
             }}
@@ -159,29 +163,15 @@ export function ReviewForm({ productId, initial }: { productId: string; initial?
         </fieldset>
       </Step>
 
-      <Step n={2} title="Com'è andata" hint="Come lo usi, su che tipo di pelle, cosa è cambiato, eventuali problemi.">
+      <Step
+        n={2}
+        title="Com'è andata (facoltativo)"
+        hint="Bastano le stelle. Se vuoi: come lo usi, cosa è cambiato, eventuali problemi."
+      >
         <label className="block">
           <span className="label">La tua esperienza</span>
-          <textarea
-            name="testo"
-            required
-            rows={6}
-            defaultValue={initial?.testo}
-            onChange={(e) => setLen(e.target.value.trim().length)}
-            className="input resize-y"
-          />
+          <textarea name="testo" rows={4} defaultValue={initial?.testo} className="input resize-y" />
         </label>
-        <div className="mt-2 flex items-center gap-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-border">
-            <div
-              className={`h-full rounded-full transition-all ${len >= MIN_TESTO ? "bg-ok" : "bg-accent"}`}
-              style={{ width: `${Math.min(100, (len / MIN_TESTO) * 100)}%` }}
-            />
-          </div>
-          <span className={`text-xs ${len >= MIN_TESTO ? "text-ok" : "text-muted"}`}>
-            {len >= MIN_TESTO ? "Perfetto" : `ancora ${MIN_TESTO - len} caratteri`}
-          </span>
-        </div>
         <FieldError msg={fe.testo} />
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">

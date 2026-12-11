@@ -14,7 +14,7 @@ import { productType } from "@/lib/catalog/product-type";
 import { getProductBySlug } from "@/lib/catalog/queries";
 import { MIN_REVIEWS_FOR_SUMMARY } from "@/lib/env";
 import { badgeName } from "@/lib/reviews/badges";
-import { Icon } from "@/components/Icon";
+import { Icon, StarIcon } from "@/components/Icon";
 
 /** Pagine generate alla prima visita e rigenerate ogni ora (o subito dopo una moderazione). */
 export const revalidate = 3600;
@@ -229,6 +229,23 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             )}
           </div>
 
+          {/* Recensione veloce: un tocco sulla stella apre il modulo con il voto già scelto */}
+          <div className="mt-4 flex items-center gap-3">
+            <span className="text-sm text-muted">Lo hai provato?</span>
+            <div className="flex">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Link
+                  key={n}
+                  href={`${reviewHref}?voto=${n}`}
+                  aria-label={`Dai ${n} ${n === 1 ? "stella" : "stelle"}`}
+                  className="group/star rounded p-0.5"
+                >
+                  <StarIcon fill={0} className="h-7 w-7 transition-transform group-hover/star:scale-110" />
+                </Link>
+              ))}
+            </div>
+          </div>
+
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href={reviewHref} className="btn-primary flex-1 sm:flex-none">
               <Icon name="pen" /> Scrivi una recensione
@@ -352,7 +369,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                     Acquisto verificato
                   </span>
                 )}
-                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{r.testo}</p>
+                {r.testo && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{r.testo}</p>}
                 {(r.pro || r.contro) && (
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     {r.pro && (

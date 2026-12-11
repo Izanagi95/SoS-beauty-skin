@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeQuery } from "./normalize";
+import { concernPgRegex, type Concern } from "@/lib/catalog/concerns";
 
 export const SORTS = {
   rilevanza: "Più pertinenti",
@@ -22,6 +23,8 @@ export interface SearchParams {
   /** Solo prodotti con recensioni sul negozio di origine, i più recensiti prima (pagina "Di tendenza") */
   popolari?: boolean;
   categoria?: string;
+  /** Problema della pelle (acne, macchie…): cercato in nome, ingredienti e descrizione */
+  problema?: Concern;
   limit?: number;
   offset?: number;
 }
@@ -69,6 +72,11 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
   if (p.brandId) where.push(Prisma.sql`p.brand_id = ${p.brandId}::uuid`);
   if (p.popolari) where.push(Prisma.sql`p.recensioni_esterne IS NOT NULL`);
   if (p.categoria) where.push(Prisma.sql`p.categoria = ${p.categoria}`);
+  if (p.problema) {
+    where.push(
+      Prisma.sql`(p.nome || ' ' || coalesce(p.ingredienti, '') || ' ' || coalesce(p.descrizione, '')) ~* ${concernPgRegex(p.problema)}`,
+    );
+  }
 
   const score = q
     ? Prisma.sql`(word_similarity(${q}, p.search_text)
@@ -76,10 +84,16 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
         + CASE WHEN p.search_text LIKE ${"% " + q + "%"} THEN 0.3 ELSE 0 END)`
     : Prisma.sql`0`;
 
+  // Quanto è completa la scheda: foto e negozio contano di più, poi descrizione, ingredienti e voto del negozio
+  const completezza = Prisma.sql`(
+    2 * (p.immagine_url IS NOT NULL)::int + 2 * (o.n > 0 OR p.fonte_url IS NOT NULL)::int
+    + (p.descrizione IS NOT NULL)::int + (p.ingredienti IS NOT NULL)::int + (p.recensioni_esterne IS NOT NULL)::int)`;
+
   const orderBy: Record<Sort, Prisma.Sql> = {
-    rilevanza: Prisma.sql`score DESC, r.n DESC NULLS LAST`,
-    // A parità di voto (o senza recensioni) prima i prodotti con foto
-    voto: Prisma.sql`r.media DESC NULLS LAST, r.n DESC NULLS LAST, (p.immagine_url IS NULL), p.nome`,
+    // Una piccola spinta alle schede complete, senza scavalcare una corrispondenza migliore del nome
+    rilevanza: Prisma.sql`(${score} + 0.04 * ${completezza}) DESC, r.n DESC NULLS LAST`,
+    // A parità di voto (o senza recensioni) prima le schede complete e i prodotti più recensiti sul negozio
+    voto: Prisma.sql`r.media DESC NULLS LAST, r.n DESC NULLS LAST, ${completezza} DESC, p.recensioni_esterne DESC NULLS LAST, p.nome`,
     difetti: Prisma.sql`(s.n_difetti IS NULL), s.n_difetti ASC, r.media DESC NULLS LAST`,
     qualita_prezzo: Prisma.sql`(r.media IS NULL OR o.prezzo_min IS NULL), (r.media / NULLIF(o.prezzo_min, 0)) DESC`,
     prezzo: Prisma.sql`o.prezzo_min ASC NULLS LAST`,
@@ -115,7 +129,7 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
       SELECT jsonb_array_length(contro) + jsonb_array_length(difetti) AS n_difetti
       FROM summaries WHERE product_id = p.id
     ) s ON true
-    LEFT JOIN LATERAL (SELECT min(prezzo) AS prezzo_min FROM offers WHERE product_id = p.id) o ON true
+    LEFT JOIN LATERAL (SELECT min(prezzo) AS prezzo_min, count(*) AS n FROM offers WHERE product_id = p.id) o ON true
     WHERE ${Prisma.join(where, " AND ")}
     ORDER BY ${p.popolari ? Prisma.sql`p.recensioni_esterne DESC, p.voto_esterno DESC NULLS LAST` : orderBy[sort]}, p.id
     LIMIT ${limit} OFFSET ${offset}

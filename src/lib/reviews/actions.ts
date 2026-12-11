@@ -16,11 +16,14 @@ export interface ReviewFormState {
 const reviewSchema = z.object({
   productId: z.string().uuid(),
   voto: z.coerce.number().int().min(1, "Scegli un voto").max(5),
+  // Facoltativo: bastano le stelle. Se c'è, almeno una frase
   testo: z
     .string()
     .trim()
-    .min(40, "Racconta almeno qualche dettaglio (min. 40 caratteri)")
-    .max(3000, "Massimo 3000 caratteri"),
+    .max(3000, "Massimo 3000 caratteri")
+    .refine((t) => t.length === 0 || t.length >= 15, "Scrivi almeno una frase (15 caratteri) o lascia vuoto")
+    .optional()
+    .default(""),
   mesiUtilizzo: z.preprocess(
     (v) => (v === "" || v == null ? undefined : v),
     z.coerce.number().int().min(0).max(120).optional(),

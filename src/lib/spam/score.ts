@@ -52,7 +52,8 @@ export function scoreSpam(input: SpamInput): SpamResult {
   const norm = normalizeQuery(input.testo);
   const w = words(input.testo);
 
-  if (w.length < 8) {
+  // Solo stelle, senza testo: recensione veloce, non un segnale di spam
+  if (norm.trim() && w.length < 8) {
     score += 0.35;
     motivi.push("Testo troppo breve");
   }

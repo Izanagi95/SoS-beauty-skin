@@ -11,7 +11,10 @@ export const metadata: Metadata = { title: "Scrivi una recensione", robots: { in
 
 export default async function WriteReviewPage(props: PageProps<"/prodotto/[slug]/recensisci">) {
   const { slug } = await props.params;
-  const user = await requireUser(`/prodotto/${slug}/recensisci`);
+  // Voto scelto con le stelle nella scheda prodotto: il modulo parte già da lì
+  const v = Number((await props.searchParams).voto);
+  const startVoto = Number.isInteger(v) && v >= 1 && v <= 5 ? v : undefined;
+  const user = await requireUser(`/prodotto/${slug}/recensisci${startVoto ? `?voto=${startVoto}` : ""}`);
   const product = await prisma.product.findUnique({ where: { slug }, include: { brand: true } });
   if (!product || product.stato !== "approvata") notFound();
 
@@ -44,6 +47,7 @@ export default async function WriteReviewPage(props: PageProps<"/prodotto/[slug]
       )}
       <ReviewForm
         productId={product.id}
+        startVoto={startVoto}
         initial={
           existing
             ? {

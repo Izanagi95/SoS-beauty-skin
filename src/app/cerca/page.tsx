@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
 import { SearchBox } from "@/components/SearchBox";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
+import { CONCERNS, isConcern } from "@/lib/catalog/concerns";
 import { ALL_SKINS, skinFilter } from "@/lib/favorites/skin";
 import { searchProducts, SORTS, type Sort } from "@/lib/search/search";
 import { Icon } from "@/components/Icon";
@@ -25,6 +26,8 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
   const sp = await props.searchParams;
   const q = one(sp.q)?.slice(0, 100) ?? "";
   const pelle = one(sp.pelle);
+  const problemaRaw = one(sp.problema);
+  const problema = isConcern(problemaRaw) ? problemaRaw : undefined;
   const senzaProfumo = one(sp.senzaProfumo) === "1";
   const maxPrezzoRaw = Number(one(sp.maxPrezzo));
   const maxPrezzo = Number.isFinite(maxPrezzoRaw) && maxPrezzoRaw > 0 ? maxPrezzoRaw : undefined;
@@ -36,6 +39,7 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
   const results = await searchProducts({
     q,
     pelle: validPelle,
+    problema,
     senzaProfumo,
     maxPrezzo,
     sort,
@@ -55,7 +59,7 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
     return s ? `/cerca?${s}` : "/cerca";
   };
   const pageHref = (n: number) => withParam("pagina", n > 1 ? String(n) : null);
-  const activeFilters = (validPelle ? 1 : 0) + (senzaProfumo ? 1 : 0) + (maxPrezzo ? 1 : 0) + (sort ? 1 : 0);
+  const activeFilters = (validPelle ? 1 : 0) + (problema ? 1 : 0) + (senzaProfumo ? 1 : 0) + (maxPrezzo ? 1 : 0) + (sort ? 1 : 0);
 
   const chip = (active: boolean) =>
     `shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
@@ -66,7 +70,7 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
     <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:py-10">
       <h1 className="text-3xl font-medium sm:text-4xl">{q ? <>Risultati per &ldquo;{q}&rdquo;</> : "Cerca"}</h1>
       <div className="mt-4">
-        <SearchBox defaultValue={q} autoFocus={!q && !validPelle} />
+        <SearchBox defaultValue={q} autoFocus={!q && !validPelle && !problema} />
       </div>
 
       {/* Filtri rapidi: un tocco, senza moduli */}
@@ -85,6 +89,18 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
           </Link>
         ))}
       </nav>
+      <nav aria-label="Problema della pelle" className="-mx-4 mt-1 flex gap-2 overflow-x-auto chip-scroll px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {Object.entries(CONCERNS).map(([id, c]) => (
+          <Link
+            key={id}
+            href={withParam("problema", problema === id ? null : id)}
+            className={chip(problema === id)}
+            aria-current={problema === id ? "true" : undefined}
+          >
+            {c.label}
+          </Link>
+        ))}
+      </nav>
       {fromProfile && (
         <p className="mt-1 text-xs text-muted">
           Filtrato per il tipo di pelle del tuo{" "}
@@ -95,13 +111,14 @@ export default async function SearchPage(props: PageProps<"/cerca">) {
         </p>
       )}
 
-      <details className="group mt-3" open={activeFilters > (validPelle ? 1 : 0)}>
+      <details className="group mt-3" open={activeFilters > (validPelle ? 1 : 0) + (problema ? 1 : 0)}>
         <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full px-1 py-1 text-sm font-medium text-muted hover:text-foreground">
           <Icon name="sliders" /> Altri filtri e ordinamento
           <Icon name="chevronDown" className="h-4 w-4 transition-transform group-open:rotate-180" />
         </summary>
         <form method="get" className="card mt-2 grid gap-4 p-4 text-sm sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
           {q && <input type="hidden" name="q" value={q} />}
+          {problema && <input type="hidden" name="problema" value={problema} />}
           {(validPelle || pelle === ALL_SKINS) && <input type="hidden" name="pelle" value={validPelle ?? ALL_SKINS} />}
           <label>
             <span className="label">Ordina per</span>
