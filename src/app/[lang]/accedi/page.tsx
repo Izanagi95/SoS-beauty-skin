@@ -5,9 +5,13 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { env, features } from "@/lib/env";
 import { safeRedirectPath } from "@/lib/security";
 import { Icon } from "@/components/Icon";
+import { getI18n } from "@/lib/i18n/server";
 import { LoginForm } from "./LoginForm";
 
-export const metadata: Metadata = { title: "Accedi", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Accedi", "Sign in"), robots: { index: false } };
+}
 
 function GoogleLogo() {
   return (
@@ -20,11 +24,16 @@ function GoogleLogo() {
   );
 }
 
-const PERKS = ["Scrivi recensioni e ottieni il badge verificato", "Accumula punti e badge", "Gratis, senza password"];
+const PERKS = [
+  ["Scrivi recensioni e ottieni il badge verificato", "Write reviews and earn the verified badge"],
+  ["Accumula punti e badge", "Collect points and badges"],
+  ["Gratis, senza password", "Free, no password"],
+] as const;
 
 export default async function LoginPage(props: PageProps<"/[lang]/accedi">) {
   const sp = await props.searchParams;
-  const next = safeRedirectPath(sp.next);
+  const { t, p } = await getI18n();
+  const next = safeRedirectPath(sp.next, p("/"));
   if (await getCurrentUser()) redirect(next);
 
   return (
@@ -32,15 +41,17 @@ export default async function LoginPage(props: PageProps<"/[lang]/accedi">) {
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.svg" alt="" width={56} height={56} className="mx-auto h-11 w-11 rounded-2xl shadow-lg shadow-accent/20 sm:h-14 sm:w-14" />
-        <h1 className="mt-3 text-2xl font-medium sm:mt-5 sm:text-3xl">Accedi o registrati</h1>
-        <p className="mt-2 text-sm text-muted">Un solo passaggio, niente password da ricordare.</p>
+        <h1 className="mt-3 text-2xl font-medium sm:mt-5 sm:text-3xl">{t("Accedi o registrati", "Sign in or sign up")}</h1>
+        <p className="mt-2 text-sm text-muted">{t("Un solo passaggio, niente password da ricordare.", "Just one step, no password to remember.")}</p>
       </div>
 
       <div className="card mt-5 p-5 sm:mt-8">
         {features.devAuth && (
           <p className="mb-4 rounded-xl bg-warn-soft p-3 text-xs text-warn">
-            Modalità sviluppo: Supabase non è configurato, basta un&apos;email qualsiasi. Gli indirizzi in
-            ADMIN_EMAILS diventano amministratori.
+            {t(
+              "Modalità sviluppo: Supabase non è configurato, basta un'email qualsiasi. Gli indirizzi in ADMIN_EMAILS diventano amministratori.",
+              "Development mode: Supabase isn't configured, any email will do. Addresses in ADMIN_EMAILS become admins.",
+            )}
           </p>
         )}
 
@@ -49,34 +60,36 @@ export default async function LoginPage(props: PageProps<"/[lang]/accedi">) {
             <form action={signInWithGoogle}>
               <input type="hidden" name="next" value={next} />
               <button className="btn-secondary w-full !py-3">
-                <GoogleLogo /> Continua con Google
+                <GoogleLogo /> {t("Continua con Google", "Continue with Google")}
               </button>
             </form>
             <div className="my-5 flex items-center gap-3 text-xs text-muted">
-              <span className="h-px flex-1 bg-border" /> oppure <span className="h-px flex-1 bg-border" />
+              <span className="h-px flex-1 bg-border" /> {t("oppure", "or")} <span className="h-px flex-1 bg-border" />
             </div>
           </>
         )}
 
         {features.supabase && !env.emailSignup && (
           <p className="mb-3 text-xs text-muted">
-            Le nuove registrazioni via email sono momentaneamente chiuse: chi ha già un account può accedere, per
-            registrarti usa Google.
+            {t(
+              "Le nuove registrazioni via email sono momentaneamente chiuse: chi ha già un account può accedere, per registrarti usa Google.",
+              "New sign-ups by email are closed for now: if you already have an account you can sign in, to sign up use Google.",
+            )}
           </p>
         )}
 
         <LoginForm next={next} signupOpen={!features.supabase || env.emailSignup} />
         {sp.errore && (
           <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
-            Accesso non riuscito, riprova.
+            {t("Accesso non riuscito, riprova.", "Sign-in failed, please try again.")}
           </p>
         )}
       </div>
 
       <ul className="mt-6 space-y-2 text-sm text-muted">
-        {PERKS.map((p) => (
-          <li key={p} className="flex items-center gap-2">
-            <Icon name="check" className="text-ok" /> {p}
+        {PERKS.map(([it, en]) => (
+          <li key={it} className="flex items-center gap-2">
+            <Icon name="check" className="text-ok" /> {t(it, en)}
           </li>
         ))}
       </ul>

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n/client";
 import { track } from "@/lib/analytics";
 import { StarIcon } from "@/components/Icon";
 
@@ -18,6 +19,7 @@ const MIN = 3;
 
 export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultValue?: string; autoFocus?: boolean }) {
   const router = useRouter();
+  const { t, p } = useI18n();
   const listId = useId();
   const [q, setQ] = useState(defaultValue);
   const [items, setItems] = useState<Suggestion[]>([]);
@@ -34,7 +36,7 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
       abortRef.current?.abort();
       return;
     }
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -48,14 +50,14 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
         /* richiesta annullata */
       }
     }, 150);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [q]);
 
   const visible = open && q.trim().length >= MIN;
 
   function go(slug: string) {
     setOpen(false);
-    router.push(`/prodotto/${slug}`);
+    router.push(p(`/prodotto/${slug}`));
   }
 
   function submit(e: React.FormEvent) {
@@ -64,7 +66,7 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
     if (!q.trim()) return;
     track("Ricerca", { q: q.trim() });
     setOpen(false);
-    router.push(`/cerca?q=${encodeURIComponent(q.trim())}`);
+    router.push(p(`/cerca?q=${encodeURIComponent(q.trim())}`));
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -94,7 +96,7 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
         onKeyDown={onKeyDown}
         onFocus={() => typedRef.current && setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder="Prodotto o brand"
+        placeholder={t("Prodotto o brand", "Product or brand")}
         className="input !py-3 pr-24"
         role="combobox"
         aria-expanded={visible}
@@ -104,7 +106,7 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
         autoComplete="off"
       />
       <button type="submit" className="btn-primary absolute right-1.5 top-1/2 -translate-y-1/2 !py-2">
-        Cerca
+        {t("Cerca", "Search")}
       </button>
       {visible && (
         <ul
@@ -112,7 +114,7 @@ export function SearchBox({ defaultValue = "", autoFocus = false }: { defaultVal
           role="listbox"
           className="card absolute inset-x-0 top-full z-20 mt-2 max-h-[70vh] overflow-auto p-1 shadow-lg"
         >
-          {items.length === 0 && <li className="px-3 py-3 text-sm text-muted">Nessun prodotto trovato</li>}
+          {items.length === 0 && <li className="px-3 py-3 text-sm text-muted">{t("Nessun prodotto trovato", "No products found")}</li>}
           {items.map((s, i) => (
             <li
               key={s.slug}

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { productType } from "@/lib/catalog/product-type";
+import { productTypeLabel } from "@/lib/i18n/labels";
+import { getI18n } from "@/lib/i18n/server";
 import type { SearchHit } from "@/lib/search/search";
 import { Icon } from "./Icon";
 import { ZoomableImage } from "./ImageZoom";
@@ -7,11 +8,12 @@ import { ProductImage } from "./ProductImage";
 import { Stars } from "./Stars";
 
 /** Scheda ad altezza fissa: nella griglia tutte le schede hanno la stessa misura. */
-export function ProductCard({ p, showExternal = true }: { p: SearchHit; showExternal?: boolean }) {
-  const tipo = productType(p.nome);
+export async function ProductCard({ p, showExternal = true }: { p: SearchHit; showExternal?: boolean }) {
+  const { t, p: path, lang, locale } = await getI18n();
+  const tipo = productTypeLabel(p.nome, lang);
   return (
     <Link
-      href={`/prodotto/${p.slug}`}
+      href={path(`/prodotto/${p.slug}`)}
       className="card flex h-36 gap-4 overflow-hidden p-3 transition-shadow hover:shadow-md"
     >
       <span className="flex w-24 shrink-0 items-center justify-center rounded-xl bg-white">
@@ -32,10 +34,13 @@ export function ProductCard({ p, showExternal = true }: { p: SearchHit; showExte
             {p.esterne.voto != null && (
               <>
                 <span className="text-amber-500">★</span>{" "}
-                <span className="font-medium text-foreground">{p.esterne.voto.toLocaleString("it-IT")}</span> ·{" "}
+                <span className="font-medium text-foreground">{p.esterne.voto.toLocaleString(locale)}</span> ·{" "}
               </>
             )}
-            {p.esterne.recensioni.toLocaleString("it-IT")} recensioni su {p.esterne.negozio}
+            {t(
+              `${p.esterne.recensioni.toLocaleString(locale)} recensioni su ${p.esterne.negozio}`,
+              `${p.esterne.recensioni.toLocaleString(locale)} reviews on ${p.esterne.negozio}`,
+            )}
           </p>
         )}
         <div className="mt-auto flex items-center gap-1.5 truncate text-sm text-muted">
@@ -47,17 +52,17 @@ export function ProductCard({ p, showExternal = true }: { p: SearchHit; showExte
               {p.nVerificate > 0 && (
                 <>
                   <Icon name="verified" className="h-3.5 w-3.5 text-ok" />
-                  <span className="sr-only">{p.nVerificate} verificate</span>
+                  <span className="sr-only">{t(`${p.nVerificate} verificate`, `${p.nVerificate} verified`)}</span>
                 </>
               )}
             </>
           ) : (
             // Con il voto del negozio già sopra, ripetere "nessuna recensione" toglie solo spazio al prezzo
-            !(showExternal && p.esterne) && <span>Nessuna recensione</span>
+            !(showExternal && p.esterne) && <span>{t("Nessuna recensione", "No reviews")}</span>
           )}
           {p.prezzoMin != null && (
             <span className="ml-auto shrink-0 font-medium text-foreground">
-              da {p.prezzoMin.toLocaleString("it-IT", { style: "currency", currency: "EUR" })}
+              {t("da", "from")} {p.prezzoMin.toLocaleString(locale, { style: "currency", currency: "EUR" })}
             </span>
           )}
         </div>

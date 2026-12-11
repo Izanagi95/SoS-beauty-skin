@@ -6,7 +6,10 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/admin", "/api/", "/vai/", "/profilo", "/accedi", "/aggiungi", "/cerca"],
+      disallow: ["/admin", "/profilo", "/accedi", "/aggiungi", "/cerca"].flatMap((p) => [p, `/en${p}`]).concat([
+        "/api/",
+        "/vai/",
+      ]),
     },
     sitemap: `${env.siteUrl.replace(/\/$/, "")}/sitemap.xml`,
   };

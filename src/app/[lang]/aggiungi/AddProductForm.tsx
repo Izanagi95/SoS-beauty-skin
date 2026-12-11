@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { addProduct, type AddProductState } from "@/lib/catalog/actions";
 import { Icon } from "@/components/Icon";
 import { submitKeepingValues, useWarnBeforeLeaving } from "@/lib/ui/form";
+import { useI18n } from "@/lib/i18n/client";
 
 /** Ridimensiona la foto lato client (max 1600px, JPEG) per upload veloci da mobile. */
 async function compress(file: File): Promise<File> {
@@ -23,6 +24,7 @@ async function compress(file: File): Promise<File> {
 }
 
 function PhotoInput({ name, label, error }: { name: string; label: string; error?: string }) {
+  const { t } = useI18n();
   const [preview, setPreview] = useState<string | null>(null);
   return (
     <label
@@ -42,7 +44,7 @@ function PhotoInput({ name, label, error }: { name: string; label: string; error
         {preview && <Icon name="check" className="text-ok" />}
         {label}
       </span>
-      <span className="text-xs text-muted">{preview ? "Tocca per cambiarla" : "Scatta o scegli"}</span>
+      <span className="text-xs text-muted">{preview ? t("Tocca per cambiarla", "Tap to change it") : t("Scatta o scegli", "Take or choose one")}</span>
       <input
         name={name}
         type="file"
@@ -67,6 +69,7 @@ function PhotoInput({ name, label, error }: { name: string; label: string; error
 }
 
 export function AddProductForm({ ean }: { ean: string }) {
+  const { t } = useI18n();
   const [state, action, pending] = useActionState<AddProductState, FormData>(addProduct, {});
   const fe = state.fieldErrors ?? {};
   const [dirty, setDirty] = useState(false);
@@ -80,10 +83,10 @@ export function AddProductForm({ ean }: { ean: string }) {
   return (
     <form action={action} onSubmit={submit} onChange={() => setDirty(true)} className="mt-6 space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <PhotoInput name="fronte" label="Fronte" error={fe.fronte} />
-        <PhotoInput name="retro" label="Retro" error={fe.retro} />
+        <PhotoInput name="fronte" label={t("Fronte", "Front")} error={fe.fronte} />
+        <PhotoInput name="retro" label={t("Retro", "Back")} error={fe.retro} />
       </div>
-      <p className="text-xs text-muted">Sul retro inquadra bene la lista degli ingredienti.</p>
+      <p className="text-xs text-muted">{t("Sul retro inquadra bene la lista degli ingredienti.", "On the back, make sure the ingredient list is clearly in frame.")}</p>
       <div className="card space-y-4 p-5">
       <label className="block">
         <span className="label">Brand</span>
@@ -91,18 +94,18 @@ export function AddProductForm({ ean }: { ean: string }) {
         {fe.brand && <span className="text-sm text-red-600">{fe.brand}</span>}
       </label>
       <label className="block">
-        <span className="label">Nome del prodotto</span>
-        <input name="nome" required placeholder="es. Crema idratante viso pelle secca 50 ml" className="input" />
+        <span className="label">{t("Nome del prodotto", "Product name")}</span>
+        <input name="nome" required placeholder={t("es. Crema idratante viso pelle secca 50 ml", "e.g. Moisturising face cream for dry skin 50 ml")} className="input" />
         {fe.nome && <span className="text-sm text-red-600">{fe.nome}</span>}
       </label>
       <label className="block">
-        <span className="label">Codice a barre</span>
+        <span className="label">{t("Codice a barre", "Barcode")}</span>
         <input name="ean" defaultValue={ean} inputMode="numeric" className="input" />
         {fe.ean && <span className="text-sm text-red-600">{fe.ean}</span>}
       </label>
       <label className="block">
-        <span className="label">Ingredienti (facoltativo)</span>
-        <textarea name="ingredienti" rows={3} className="input" placeholder="Se vuoi, copiali dal retro" />
+        <span className="label">{t("Ingredienti (facoltativo)", "Ingredients (optional)")}</span>
+        <textarea name="ingredienti" rows={3} className="input" placeholder={t("Se vuoi, copiali dal retro", "If you like, copy them from the back")} />
       </label>
       </div>
       {state.error && (
@@ -111,7 +114,7 @@ export function AddProductForm({ ean }: { ean: string }) {
         </p>
       )}
       <button disabled={pending} className="btn-primary w-full !py-3">
-        {pending ? "Caricamento…" : "Invia prodotto"}
+        {pending ? t("Caricamento…", "Uploading…") : t("Invia prodotto", "Submit product")}
       </button>
     </form>
   );

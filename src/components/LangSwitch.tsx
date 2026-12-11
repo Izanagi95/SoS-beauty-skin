@@ -3,11 +3,16 @@
 import { useI18n } from "@/lib/i18n/client";
 import { LANG_COOKIE, localePath, splitLang, type Lang } from "@/lib/i18n/locales";
 
+/** Ricorda la lingua scelta per un anno */
+function saveLang(lang: Lang) {
+  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
+}
+
 /** IT / EN: salva la scelta (così la home non la cambia più da sola) e apre la stessa pagina nell'altra lingua. */
 export function LangSwitch({ className = "" }: { className?: string }) {
   const { lang, t } = useI18n();
   const go = (to: Lang) => {
-    document.cookie = `${LANG_COOKIE}=${to}; path=/; max-age=31536000; samesite=lax`;
+    saveLang(to);
     const { path } = splitLang(window.location.pathname);
     window.location.assign(localePath(to, path) + window.location.search);
   };

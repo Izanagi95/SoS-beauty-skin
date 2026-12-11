@@ -8,9 +8,8 @@ import { ShareButton } from "@/components/ShareButton";
 import { Stars } from "@/components/Stars";
 import type { SummaryPoint } from "@/lib/ai/summary";
 import { storeName } from "@/lib/search/search";
-import { SKIN_TYPES } from "@/lib/catalog/attributes";
-import { CATEGORY_LABELS } from "@/lib/catalog/obf";
-import { productType } from "@/lib/catalog/product-type";
+import { categoryLabel, productTypeLabel, skinTypeLabel } from "@/lib/i18n/labels";
+import { getI18n } from "@/lib/i18n/server";
 import { getProductBySlug, getSimilarProducts } from "@/lib/catalog/queries";
 import { explainIngredients } from "@/lib/catalog/ingredients";
 import { ProductCard } from "@/components/ProductCard";
@@ -24,21 +23,33 @@ export async function generateStaticParams() {
   return [];
 }
 
-export async function generateMetadata(props: PageProps<"/[lang]/prodotto/[slug]">): Promise<Metadata> {
+export async function generateMetadata(
+  props: PageProps<"/[lang]/prodotto/[slug]">,
+): Promise<Metadata> {
   const { slug } = await props.params;
+  const { t, p: lp } = await getI18n();
   const data = await getProductBySlug(slug);
-  if (!data) return { title: "Prodotto non trovato" };
+  if (!data) return { title: t("Prodotto non trovato", "Product not found") };
   const { product, stats, summary } = data;
   const nome = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
   const description = summary?.pro[0]
-    ? `Pro: ${summary.pro.map((p) => p.testo).join(", ")}. Contro: ${summary.contro.map((p) => p.testo).join(", ") || "nessuno segnalato"}.`
+    ? t(
+        `Pro: ${summary.pro.map((p) => p.testo).join(", ")}. Contro: ${summary.contro.map((p) => p.testo).join(", ") || "nessuno segnalato"}.`,
+        `Pros: ${summary.pro.map((p) => p.testo).join(", ")}. Cons: ${summary.contro.map((p) => p.testo).join(", ") || "none reported"}.`,
+      )
     : stats.total
-      ? `${stats.total} recensioni reali, ${stats.verified} con acquisto verificato.`
-      : `Ingredienti e recensioni verificate di ${nome}.`;
+      ? t(
+          `${stats.total} recensioni reali, ${stats.verified} con acquisto verificato.`,
+          `${stats.total} real reviews, ${stats.verified} with a verified purchase.`,
+        )
+      : t(
+          `Ingredienti e recensioni verificate di ${nome}.`,
+          `Ingredients and verified reviews of ${nome}.`,
+        );
   return {
-    title: `${nome}: recensioni reali, pro e contro`,
+    title: t(`${nome}: recensioni reali, pro e contro`, `${nome}: real reviews, pros and cons`),
     description: description.slice(0, 160),
-    alternates: { canonical: `/prodotto/${product.slug}` },
+    alternates: { canonical: lp(`/prodotto/${product.slug}`) },
     openGraph: {
       title: nome,
       description,
@@ -57,10 +68,12 @@ function PointList({
   title,
   points,
   tone,
+  emptyText,
 }: {
   title: string;
   points: SummaryPoint[];
   tone: keyof typeof TONES;
+  emptyText: string;
 }) {
   const t = TONES[tone];
   return (
@@ -84,7 +97,7 @@ function PointList({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">Nessuno segnalato</p>
+        <p className="text-sm text-muted">{emptyText}</p>
       )}
     </div>
   );
@@ -100,15 +113,18 @@ function initials(name: string) {
 
 export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[slug]">) {
   const { slug } = await props.params;
+  const { t, p, lang, locale } = await getI18n();
   const data = await getProductBySlug(slug);
   if (!data) notFound();
   const { product, reviews, stats, summary, counterfeitWarning } = data;
   const nome = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
   const voto = stats.votoReale ?? stats.votoMedio;
-  const descrizione = product.descrizioneIt ?? product.descrizione;
-  const spiegati = explainIngredients(product.ingredienti);
+  // In inglese il testo originale (quasi sempre già in inglese), in italiano la traduzione se c'è
+  const descrizione =
+    lang === "en" ? product.descrizione : (product.descrizioneIt ?? product.descrizione);
+  const spiegati = explainIngredients(product.ingredienti, lang);
   const simili = await getSimilarProducts(product);
-  const reviewHref = `/prodotto/${product.slug}/recensisci`;
+  const reviewHref = p(`/prodotto/${product.slug}/recensisci`);
   // Pagina del prodotto da cui l'abbiamo importato (sito della marca o rivenditore): link diretto, mai una ricerca
   const sourceLink =
     product.fonteUrl &&
@@ -116,7 +132,10 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
     // Se la stessa pagina è già tra le offerte (con il prezzo), non la ripetiamo
     !product.offers.some((o) => o.url === product.fonteUrl)
       ? product.fonte === "sito_brand"
-        ? `Sito ufficiale ${product.brand?.nome ?? storeName(product.fonteUrl)}`
+        ? t(
+            `Sito ufficiale ${product.brand?.nome ?? storeName(product.fonteUrl)}`,
+            `${product.brand?.nome ?? storeName(product.fonteUrl)} official website`,
+          )
         : storeName(product.fonteUrl)
       : null;
 
@@ -152,32 +171,33 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
         </div>
         <div className="flex flex-col">
           {product.brand && (
-            <Link href={`/brand/${product.brand.slug}`} className="eyebrow w-fit hover:text-accent">
+            <Link
+              href={p(`/brand/${product.brand.slug}`)}
+              className="eyebrow w-fit hover:text-accent"
+            >
               {product.brand.nome.replace(/-/g, " ")}
             </Link>
           )}
           <h1 className="mt-2 text-3xl leading-tight font-medium sm:text-4xl">{product.nome}</h1>
 
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-            {(product.categoria || productType(product.nome)) && (
+            {(product.categoria || productTypeLabel(product.nome, lang)) && (
               <span className="rounded-full border border-border px-2.5 py-1 text-muted">
-                {productType(product.nome) ??
-                  CATEGORY_LABELS[product.categoria!] ??
-                  product.categoria}
+                {productTypeLabel(product.nome, lang) ?? categoryLabel(product.categoria!, lang)}
               </span>
             )}
-            {product.tags.map((t) => (
+            {product.tags.map((tag) => (
               <Link
-                key={t}
-                href={`/cerca?pelle=${t}`}
+                key={tag}
+                href={p(`/cerca?pelle=${tag}`)}
                 className="rounded-full bg-accent-soft px-2.5 py-1 text-accent"
               >
-                {SKIN_TYPES[t as keyof typeof SKIN_TYPES] ?? t}
+                {skinTypeLabel(tag, lang)}
               </Link>
             ))}
             {product.senzaProfumo === true && (
               <span className="rounded-full bg-accent-soft px-2.5 py-1 text-accent">
-                Senza profumo
+                {t("Senza profumo", "Fragrance-free")}
               </span>
             )}
           </div>
@@ -192,46 +212,60 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                     {stats.votoReale != null ? (
                       <>
                         <span className="font-medium text-ok">
-                          {stats.verified} acquisti verificati
+                          {t(
+                            `${stats.verified} acquisti verificati`,
+                            `${stats.verified} verified purchases`,
+                          )}
                         </span>{" "}
-                        · {stats.total} recensioni
+                        · {t(`${stats.total} recensioni`, `${stats.total} reviews`)}
                       </>
                     ) : (
-                      `${stats.total} recensioni · ${stats.verified} verificate`
+                      t(
+                        `${stats.total} recensioni · ${stats.verified} verificate`,
+                        `${stats.total} reviews · ${stats.verified} verified`,
+                      )
                     )}
                   </p>
                   {stats.ricompra != null && (
-                    <p className="mt-1 text-sm font-medium">{stats.ricompra}% lo ricomprerebbe</p>
+                    <p className="mt-1 text-sm font-medium">
+                      {t(
+                        `${stats.ricompra}% lo ricomprerebbe`,
+                        `${stats.ricompra}% would buy it again`,
+                      )}
+                    </p>
                   )}
                 </div>
               </div>
             ) : (
               <p className="text-sm text-muted">
-                Ancora nessuna recensione qui. Se l&apos;hai usato, la tua sarà la prima.
+                {t(
+                  "Ancora nessuna recensione qui. Se l'hai usato, la tua sarà la prima.",
+                  "No reviews here yet. If you’ve used it, yours will be the first.",
+                )}
               </p>
             )}
             {product.recensioniEsterne != null && product.fonteUrl && (
               // Dato del negozio, non nostro: lo diciamo e rimandiamo alla pagina esatta
               <p className="mt-3 border-t border-border pt-3 text-sm text-muted">
-                Sul negozio:{" "}
+                {t("Sul negozio:", "In the shop:")}{" "}
                 {product.votoEsterno != null && (
                   <>
                     <span className="text-amber-500">★</span>{" "}
                     <span className="font-medium text-foreground">
-                      {product.votoEsterno.toLocaleString("it-IT")}
+                      {product.votoEsterno.toLocaleString(locale)}
                     </span>{" "}
                     ·{" "}
                   </>
                 )}
-                {product.recensioniEsterne.toLocaleString("it-IT")} recensioni su{" "}
-                {storeName(product.fonteUrl)}{" "}
+                {product.recensioniEsterne.toLocaleString(locale)}{" "}
+                {t("recensioni su", "reviews on")} {storeName(product.fonteUrl)}{" "}
                 <a
                   href={`/vai/${product.id}?fonte=1`}
                   rel="sponsored nofollow noopener"
                   target="_blank"
                   className="font-medium text-accent underline-offset-2 hover:underline"
                 >
-                  Leggile
+                  {t("Leggile", "Read them")}
                 </a>
               </p>
             )}
@@ -239,16 +273,22 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
 
           {/* Recensione veloce: un tocco sulla stella apre il modulo con il voto già scelto */}
           <div className="mt-4 flex items-center gap-3">
-            <span className="text-sm text-muted">Lo hai provato?</span>
+            <span className="text-sm text-muted">{t("Lo hai provato?", "Have you tried it?")}</span>
             <div className="flex">
               {[1, 2, 3, 4, 5].map((n) => (
                 <Link
                   key={n}
                   href={`${reviewHref}?voto=${n}`}
-                  aria-label={`Dai ${n} ${n === 1 ? "stella" : "stelle"}`}
+                  aria-label={t(
+                    `Dai ${n} ${n === 1 ? "stella" : "stelle"}`,
+                    `Give ${n} ${n === 1 ? "star" : "stars"}`,
+                  )}
                   className="group/star rounded p-0.5"
                 >
-                  <StarIcon fill={0} className="h-7 w-7 transition-transform group-hover/star:scale-110" />
+                  <StarIcon
+                    fill={0}
+                    className="h-7 w-7 transition-transform group-hover/star:scale-110"
+                  />
                 </Link>
               ))}
             </div>
@@ -256,7 +296,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
 
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href={reviewHref} className="btn-primary flex-1 sm:flex-none">
-              <Icon name="pen" /> Scrivi una recensione
+              <Icon name="pen" /> {t("Scrivi una recensione", "Write a review")}
             </Link>
             <FavoriteButton productId={product.id} />
             <ShareButton
@@ -264,7 +304,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
               text={
                 summary?.pro[0]
                   ? `Pro: ${summary.pro[0].testo}`
-                  : "Recensioni reali su SoS Beauty Skin"
+                  : t("Recensioni reali su SoS Beauty Skin", "Real reviews on SoS Beauty Skin")
               }
             />
           </div>
@@ -278,9 +318,11 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
         >
           <Icon name="alert" className="mt-0.5 h-5 w-5 text-warn" />
           <p>
-            <strong className="text-warn">Attenzione: </strong>
-            alcune recensioni recenti segnalano prodotti non originali o confezioni diverse.
-            Acquista solo dal sito ufficiale del brand o da negozi autorizzati.
+            <strong className="text-warn">{t("Attenzione: ", "Heads up: ")}</strong>
+            {t(
+              "alcune recensioni recenti segnalano prodotti non originali o confezioni diverse. Acquista solo dal sito ufficiale del brand o da negozi autorizzati.",
+              "some recent reviews mention non-genuine products or different packaging. Only buy from the brand’s official website or authorised shops.",
+            )}
           </p>
         </div>
       )}
@@ -289,32 +331,50 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       {stats.total > 0 && (
         <section aria-labelledby="riassunto" className="card mt-10 p-5 sm:p-6">
           <h2 id="riassunto" className="text-2xl font-medium">
-            In sintesi
+            {t("In sintesi", "At a glance")}
           </h2>
           {summary ? (
             <>
               <div className="mt-5 grid gap-6 sm:grid-cols-3">
-                <PointList title="Pro" points={summary.pro} tone="pro" />
-                <PointList title="Contro" points={summary.contro} tone="contro" />
                 <PointList
-                  title="Difetti dopo mesi d'uso"
+                  title={t("Pro", "Pros")}
+                  points={summary.pro}
+                  tone="pro"
+                  emptyText={t("Nessuno segnalato", "None reported")}
+                />
+                <PointList
+                  title={t("Contro", "Cons")}
+                  points={summary.contro}
+                  tone="contro"
+                  emptyText={t("Nessuno segnalato", "None reported")}
+                />
+                <PointList
+                  title={t("Difetti dopo mesi d'uso", "Problems after months of use")}
                   points={summary.difetti}
                   tone="difetti"
+                  emptyText={t("Nessuno segnalato", "None reported")}
                 />
               </div>
               <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
-                Riassunto generato dall&apos;IA da {summary.nRecensioni} recensioni approvate. Il
-                numero indica quante recensioni riportano ogni punto.
+                {t(
+                  `Riassunto generato dall'IA da ${summary.nRecensioni} recensioni approvate. Il numero indica quante recensioni riportano ogni punto.`,
+                  `AI-generated summary of ${summary.nRecensioni} approved reviews. The number shows how many reviews mention each point.`,
+                )}
               </p>
             </>
           ) : stats.total >= MIN_REVIEWS_FOR_SUMMARY ? (
             <p className="mt-2 text-sm text-muted">
-              Il riassunto delle {stats.total} recensioni è in preparazione.
+              {t(
+                `Il riassunto delle ${stats.total} recensioni è in preparazione.`,
+                `The summary of the ${stats.total} reviews is being prepared.`,
+              )}
             </p>
           ) : (
             <p className="mt-2 text-sm text-muted">
-              Il riassunto compare dopo {MIN_REVIEWS_FOR_SUMMARY} recensioni approvate (ora{" "}
-              {stats.total}). Non generiamo mai schede senza recensioni reali.
+              {t(
+                `Il riassunto compare dopo ${MIN_REVIEWS_FOR_SUMMARY} recensioni approvate (ora ${stats.total}). Non generiamo mai schede senza recensioni reali.`,
+                `The summary appears after ${MIN_REVIEWS_FOR_SUMMARY} approved reviews (${stats.total} so far). We never create summaries without real reviews.`,
+              )}
             </p>
           )}
         </section>
@@ -323,11 +383,11 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       <section aria-labelledby="recensioni" className="mt-10">
         <div className="flex items-end justify-between gap-4">
           <h2 id="recensioni" className="text-2xl font-medium">
-            Recensioni <span className="text-muted">({stats.total})</span>
+            {t("Recensioni", "Reviews")} <span className="text-muted">({stats.total})</span>
           </h2>
           {reviews.length > 0 && (
             <Link href={reviewHref} className="text-sm text-accent">
-              Scrivi la tua
+              {t("Scrivi la tua", "Write yours")}
             </Link>
           )}
         </div>
@@ -336,19 +396,21 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
               <Icon name="pen" className="h-5 w-5" />
             </span>
-            <p className="mt-3 font-medium">Nessuna recensione ancora</p>
+            <p className="mt-3 font-medium">{t("Nessuna recensione ancora", "No reviews yet")}</p>
             <p className="mt-1 max-w-sm text-sm text-muted">
-              Racconta com&apos;è andata dopo qualche settimana d&apos;uso: con lo scontrino la
-              recensione diventa verificata.
+              {t(
+                "Racconta com'è andata dopo qualche settimana d'uso: con lo scontrino la recensione diventa verificata.",
+                "Tell us how it went after a few weeks of use: add your receipt and the review becomes verified.",
+              )}
             </p>
             <Link href={reviewHref} className="btn-primary mt-4">
-              Scrivi la prima
+              {t("Scrivi la prima", "Write the first one")}
             </Link>
           </div>
         )}
         <ul className="mt-4 space-y-3">
           {reviews.map((r) => {
-            const autore = r.user.nome ?? "Utente";
+            const autore = r.user.nome ?? t("Utente", "User");
             return (
               <li key={r.id} className="card p-5">
                 <div className="flex items-center gap-3">
@@ -361,13 +423,20 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{autore}</p>
                     <p className="text-xs text-muted">
-                      {r.creatoIl.toLocaleDateString("it-IT", {
+                      {r.creatoIl.toLocaleDateString(locale, {
                         day: "numeric",
                         month: "long",
                         year: "numeric",
                       })}
-                      {r.mesiUtilizzo != null && ` · usato per ${r.mesiUtilizzo} mesi`}
-                      {r.ricomprerei != null && (r.ricomprerei ? " · lo ricomprerebbe" : " · non lo ricomprerebbe")}
+                      {r.mesiUtilizzo != null &&
+                        t(
+                          ` · usato per ${r.mesiUtilizzo} mesi`,
+                          ` · used for ${r.mesiUtilizzo} ${r.mesiUtilizzo === 1 ? "month" : "months"}`,
+                        )}
+                      {r.ricomprerei != null &&
+                        (r.ricomprerei
+                          ? t(" · lo ricomprerebbe", " · would buy it again")
+                          : t(" · non lo ricomprerebbe", " · wouldn’t buy it again"))}
                     </p>
                   </div>
                   <Stars value={r.voto} size="text-sm" />
@@ -375,16 +444,18 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                 {r.verificata && (
                   <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-medium text-ok">
                     <Icon name="verified" className="h-3.5 w-3.5" />
-                    Acquisto verificato
+                    {t("Acquisto verificato", "Verified purchase")}
                   </span>
                 )}
-                {r.testo && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{r.testo}</p>}
+                {r.testo && (
+                  <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{r.testo}</p>
+                )}
                 {(r.pro || r.contro) && (
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     {r.pro && (
                       <div className="rounded-xl bg-ok-soft/60 p-3">
                         <dt className="text-xs font-semibold uppercase tracking-wide text-ok">
-                          Pro
+                          {t("Pro", "Pros")}
                         </dt>
                         <dd className="mt-1">{r.pro}</dd>
                       </div>
@@ -392,7 +463,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                     {r.contro && (
                       <div className="rounded-xl bg-accent-soft/60 p-3">
                         <dt className="text-xs font-semibold uppercase tracking-wide text-accent">
-                          Contro
+                          {t("Contro", "Cons")}
                         </dt>
                         <dd className="mt-1">{r.contro}</dd>
                       </div>
@@ -401,7 +472,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                 )}
                 {r.user.badge.length > 0 && (
                   <p className="mt-3 text-xs text-muted">
-                    {r.user.badge.map(badgeName).join(" · ")}
+                    {r.user.badge.map((b) => badgeName(b, lang)).join(" · ")}
                   </p>
                 )}
               </li>
@@ -412,11 +483,14 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
 
       <section aria-labelledby="negozi" className="mt-10">
         <h2 id="negozi" className="text-2xl font-medium">
-          Dove comprarlo
+          {t("Dove comprarlo", "Where to buy it")}
         </h2>
         {product.offers.length === 0 && !sourceLink && (
           <p className="mt-3 text-sm text-muted">
-            Non abbiamo ancora un link diretto a questo prodotto in un negozio.
+            {t(
+              "Non abbiamo ancora un link diretto a questo prodotto in un negozio.",
+              "We don’t have a direct link to this product in a shop yet.",
+            )}
           </p>
         )}
         {(product.offers.length > 0 || sourceLink) && (
@@ -432,7 +506,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                 >
                   <span className="font-medium">{sourceLink}</span>
                   <span className="flex items-center gap-1 font-medium">
-                    Vedi prodotto
+                    {t("Vedi prodotto", "View product")}
                     <Icon name="arrowRight" className="h-4 w-4 text-muted" />
                   </span>
                 </a>
@@ -448,7 +522,12 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                 >
                   <span className="font-medium">{o.negozio}</span>
                   <span className="flex items-center gap-1 font-medium">
-                    {o.prezzo != null ? Number(o.prezzo).toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : "Vedi prezzo"}
+                    {o.prezzo != null
+                      ? Number(o.prezzo).toLocaleString(locale, {
+                          style: "currency",
+                          currency: "EUR",
+                        })
+                      : t("Vedi prezzo", "See price")}
                     <Icon name="arrowRight" className="h-4 w-4 text-muted" />
                   </span>
                 </a>
@@ -461,7 +540,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       {descrizione && (
         <details className="card group mt-10 p-5" open>
           <summary className="flex cursor-pointer list-none items-center justify-between">
-            <h2 className="text-2xl font-medium">Descrizione</h2>
+            <h2 className="text-2xl font-medium">{t("Descrizione", "Description")}</h2>
             <Icon
               name="chevronDown"
               className="h-5 w-5 text-muted transition-transform group-open:rotate-180"
@@ -469,9 +548,11 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
           </summary>
           {/* Testo del produttore o del negozio, spesso in inglese: lo diciamo */}
           <p className="mt-1 text-xs text-muted">
-            {product.descrizioneIt
-              ? "Dal produttore, tradotta automaticamente in italiano."
-              : "Dal produttore, come pubblicato sul sito di origine."}
+            {lang === "en"
+              ? "From the manufacturer, as published on the original website."
+              : product.descrizioneIt
+                ? "Dal produttore, tradotta automaticamente in italiano."
+                : "Dal produttore, come pubblicato sul sito di origine."}
           </p>
           <div className="mt-3 space-y-1.5 text-sm leading-relaxed">
             {descrizione.split("\n").map((line, i) =>
@@ -492,7 +573,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       {product.ingredienti && (
         <details className="card group mt-10 p-5">
           <summary className="flex cursor-pointer list-none items-center justify-between">
-            <h2 className="text-2xl font-medium">Ingredienti</h2>
+            <h2 className="text-2xl font-medium">{t("Ingredienti", "Ingredients")}</h2>
             <Icon
               name="chevronDown"
               className="h-5 w-5 text-muted transition-transform group-open:rotate-180"
@@ -505,15 +586,20 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       {spiegati.length > 0 && (
         <section aria-labelledby="ingredienti-spiegati" className="card mt-6 p-5 sm:p-6">
           <h2 id="ingredienti-spiegati" className="text-2xl font-medium">
-            Ingredienti spiegati
+            {t("Ingredienti spiegati", "Ingredients explained")}
           </h2>
           <p className="mt-1 text-xs text-muted">
-            Cosa fanno di solito gli ingredienti più noti di questa formula. Non è un parere medico.
+            {t(
+              "Cosa fanno di solito gli ingredienti più noti di questa formula. Non è un parere medico.",
+              "What the best-known ingredients in this formula usually do. This isn’t medical advice.",
+            )}
           </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {spiegati.map((i) => (
               <li key={i.nome} className="text-sm">
-                <span className={i.tipo === "attenzione" ? "font-medium text-amber-700" : "font-medium"}>
+                <span
+                  className={i.tipo === "attenzione" ? "font-medium text-amber-700" : "font-medium"}
+                >
                   {i.tipo === "attenzione" ? "⚠ " : "✓ "}
                   {i.nome}
                 </span>
@@ -527,11 +613,11 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       {simili.length > 0 && (
         <section aria-labelledby="simili" className="mt-10">
           <h2 id="simili" className="text-2xl font-medium">
-            Prodotti simili
+            {t("Prodotti simili", "Similar products")}
           </h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {simili.map((p) => (
-              <ProductCard key={p.id} p={p} />
+            {simili.map((s) => (
+              <ProductCard key={s.id} p={s} />
             ))}
           </div>
         </section>
@@ -541,26 +627,29 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
         {product.ean && <>EAN {product.ean} · </>}
         {product.fonte === "sito_brand" && product.fonteUrl ? (
           <>
-            Dati e foto dal{" "}
+            {t("Dati e foto dal", "Data and photos from the")}{" "}
             <a
               className="underline"
               href={product.fonteUrl}
               rel="noopener nofollow"
               target="_blank"
             >
-              sito ufficiale {product.brand?.nome ?? "della marca"}
+              {t(
+                `sito ufficiale ${product.brand?.nome ?? "della marca"}`,
+                `${product.brand?.nome ? `${product.brand.nome} official website` : "brand’s official website"}`,
+              )}
             </a>
           </>
         ) : product.fonte === "obf" ? (
           <>
-            Dati da{" "}
+            {t("Dati da", "Data from")}{" "}
             <a className="underline" href="https://world.openbeautyfacts.org" rel="noopener">
               Open Beauty Facts
             </a>{" "}
             (ODbL)
           </>
         ) : (
-          "Aggiunto dalla community"
+          t("Aggiunto dalla community", "Added by the community")
         )}
       </p>
     </main>

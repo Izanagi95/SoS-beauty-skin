@@ -10,6 +10,7 @@ import { findBarcode, loadPhoto, photoToJpeg } from "./photo";
 import { Icon } from "@/components/Icon";
 import { ZoomableImage } from "@/components/ImageZoom";
 import { LinkBarcode } from "./LinkBarcode";
+import { useI18n } from "@/lib/i18n/client";
 
 type State =
   | { kind: "idle" }
@@ -56,6 +57,7 @@ interface SavedResults {
 
 export function Scanner({ aiVision }: { aiVision: boolean }) {
   const router = useRouter();
+  const { t, p: path, lang } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const stopRef = useRef<() => void>(() => {});
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -119,7 +121,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
     async (raw: string) => {
       const ean = cleanEan(raw);
       if (!isValidEan(ean)) {
-        setState({ kind: "errore", message: "Codice non valido. Controlla le cifre." });
+        setState({ kind: "errore", message: t("Codice non valido. Controlla le cifre.", "Invalid barcode. Check the digits.") });
         return;
       }
       stopRef.current();
@@ -128,14 +130,14 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       try {
         const res = await fetch(`/api/ean/${ean}`);
         const data = (await res.json()) as { status: string; slug?: string };
-        if (data.status === "trovato" && data.slug) router.push(`/prodotto/${data.slug}`);
+        if (data.status === "trovato" && data.slug) router.push(path(`/prodotto/${data.slug}`));
         else if (data.status === "in_attesa") setState({ kind: "in_attesa", ean });
         else setState({ kind: "non_trovato", ean });
       } catch {
-        setState({ kind: "errore", message: "Connessione non disponibile. Riprova." });
+        setState({ kind: "errore", message: t("Connessione non disponibile. Riprova.", "No connection. Try again.") });
       }
     },
-    [router],
+    [router, t, path],
   );
 
   /**
@@ -148,7 +150,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       if (r.slug) {
         stopRef.current();
         track("Codice letto in cifre");
-        router.push(`/prodotto/${r.slug}`);
+        router.push(path(`/prodotto/${r.slug}`));
         return true;
       }
       // Codice letto ma non in catalogo: se ci sono prodotti trovati per nome, mostra prima quelli
@@ -158,7 +160,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       }
       return false;
     },
-    [lookup, router],
+    [lookup, router, path],
   );
 
   /** Legge un'immagine (fotogramma o foto) e aggiorna i candidati. */
@@ -166,7 +168,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
     async (image: Blob) => {
       setLabelStatus("leggo");
       try {
-        const r = await readLabel(image, aiVision);
+        const r = await readLabel(image, aiVision, lang);
         if (await applyLabel(r)) return [];
         // Un risultato incerto non sostituisce candidati già sicuri
         if (r.candidati.length && !(r.incerti && sureRef.current)) {
@@ -180,12 +182,12 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         }
         return r.incerti ? [] : r.candidati;
       } catch (e) {
-        setLabelError(e instanceof Error ? e.message : "Errore");
+        setLabelError(e instanceof Error ? e.message : t("Errore", "Error"));
         setLabelStatus("errore");
         return [];
       }
     },
-    [aiVision, applyLabel],
+    [aiVision, applyLabel, lang, t],
   );
 
   /** Mentre la fotocamera è aperta, legge l'etichetta a intervalli finché trova un prodotto. */
@@ -292,11 +294,17 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       setState({
         kind: "errore",
         message: denied
-          ? "Permesso fotocamera negato. Abilitalo nelle impostazioni del browser, scatta una foto o inserisci il codice a mano."
-          : "Fotocamera non disponibile. Scatta una foto dell'etichetta o inserisci il codice a mano.",
+          ? t(
+              "Permesso fotocamera negato. Abilitalo nelle impostazioni del browser, scatta una foto o inserisci il codice a mano.",
+              "Camera permission denied. Allow it in your browser settings, take a photo or enter the barcode by hand.",
+            )
+          : t(
+              "Fotocamera non disponibile. Scatta una foto dell'etichetta o inserisci il codice a mano.",
+              "Camera not available. Take a photo of the label or enter the barcode by hand.",
+            ),
       });
     }
-  }, [clearPhoto, lookup, startLabelLoop]);
+  }, [clearPhoto, lookup, startLabelLoop, t]);
 
   /**
    * Foto dalla fotocamera o dalla galleria (anche più di una): prima cerca il codice a barre,
@@ -320,7 +328,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       setIncerti(false);
       for (const [i, file] of list.entries()) {
         const url = URL.createObjectURL(file);
-        const indice = list.length > 1 ? `${i + 1} di ${list.length}` : undefined;
+        const indice = list.length > 1 ? `${i + 1} ${t("di", "of")} ${list.length}` : undefined;
         setPhoto((p) => {
           if (p) URL.revokeObjectURL(p.url);
           return { url, fase: "codice", indice };
@@ -329,7 +337,12 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         try {
           bitmap = await loadPhoto(file);
         } catch {
-          setLabelError("Non riesco ad aprire questa immagine. Prova con una foto JPEG o PNG.");
+          setLabelError(
+            t(
+              "Non riesco ad aprire questa immagine. Prova con una foto JPEG o PNG.",
+              "I can't open this image. Try a JPEG or PNG photo.",
+            ),
+          );
           setLabelStatus("errore");
           continue;
         }
@@ -345,7 +358,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           setLabelStatus("leggo");
           const jpeg = await photoToJpeg(bitmap);
           const r: LabelResult = jpeg
-            ? await readLabel(jpeg, aiVision)
+            ? await readLabel(jpeg, aiVision, lang)
             : { letto: "", candidati: [] };
           if (await applyLabel(r)) {
             setPhoto((p) => (p ? { ...p, fase: "fatto" } : p));
@@ -376,7 +389,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
             track("Riconoscimento etichetta");
           }
         } catch (e) {
-          setLabelError(e instanceof Error ? e.message : "Errore");
+          setLabelError(e instanceof Error ? e.message : t("Errore", "Error"));
           setLabelStatus("errore");
         } finally {
           bitmap.close();
@@ -385,7 +398,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       setPhoto((p) => (p ? { ...p, fase: "fatto" } : p));
       setLabelStatus((s) => (s === "trovati" || s === "errore" ? s : "nessuno"));
     },
-    [aiVision, applyLabel, lookup],
+    [aiVision, applyLabel, lookup, lang, t],
   );
 
   // Desktop: incolla un'immagine dagli appunti (Ctrl+V)
@@ -441,8 +454,8 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                   <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
                 )}
                 {labelStatus === "leggo"
-                  ? "Leggo l'etichetta…"
-                  : "Inquadra il codice a barre o il nome"}
+                  ? t("Leggo l'etichetta…", "Reading the label…")
+                  : t("Inquadra il codice a barre o il nome", "Frame the barcode or the name")}
               </p>
             </div>
             {torch && (
@@ -452,7 +465,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                 aria-pressed={torch.on}
                 className={`absolute left-3 top-3 rounded-full px-3 py-1.5 text-xs backdrop-blur ${torch.on ? "bg-white text-stone-900" : "bg-black/50 text-white"}`}
               >
-                {torch.on ? "Torcia accesa" : "Torcia"}
+                {torch.on ? t("Torcia accesa", "Torch on") : t("Torcia", "Torch")}
               </button>
             )}
             <button
@@ -463,14 +476,14 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
               }}
               className="absolute right-3 top-3 rounded-full bg-black/50 px-3 py-1.5 text-xs text-white backdrop-blur"
             >
-              Chiudi
+              {t("Chiudi", "Close")}
             </button>
           </>
         )}
         {photo && state.kind !== "scanning" && (
           <div className="absolute inset-0 bg-stone-950">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo.url} alt="Foto scelta" className="h-full w-full object-contain" />
+            <img src={photo.url} alt={t("Foto scelta", "Chosen photo")} className="h-full w-full object-contain" />
             <div className="absolute inset-x-0 bottom-0 flex justify-center p-4">
               <p
                 aria-live="polite"
@@ -480,16 +493,16 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                   <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
                 )}
                 {state.kind === "cercando"
-                  ? `Codice ${state.ean}: cerco il prodotto…`
+                  ? t(`Codice ${state.ean}: cerco il prodotto…`, `Barcode ${state.ean}: looking for the product…`)
                   : photo.fase === "codice"
-                    ? "Cerco il codice a barre…"
+                    ? t("Cerco il codice a barre…", "Looking for the barcode…")
                     : photo.fase === "etichetta"
-                      ? "Nessun codice: leggo l'etichetta…"
+                      ? t("Nessun codice: leggo l'etichetta…", "No barcode: reading the label…")
                       : labelStatus === "trovati"
-                        ? "Ecco cosa ho trovato"
-                        : "Analisi finita"}
+                        ? t("Ecco cosa ho trovato", "Here's what I found")
+                        : t("Analisi finita", "Done")}
                 {photo.indice && photo.fase !== "fatto" && (
-                  <span className="text-white/60">· foto {photo.indice}</span>
+                  <span className="text-white/60">· {t("foto", "photo")} {photo.indice}</span>
                 )}
               </p>
             </div>
@@ -503,7 +516,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
               }}
               className="absolute right-3 top-3 rounded-full bg-black/50 px-3 py-1.5 text-xs text-white backdrop-blur"
             >
-              Chiudi
+              {t("Chiudi", "Close")}
             </button>
           </div>
         )}
@@ -511,7 +524,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
             {state.kind === "cercando" ? (
               <p className="flex items-center gap-2 text-white">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-accent" /> Cerco {state.ean}…
+                <span className="h-2 w-2 animate-pulse rounded-full bg-accent" /> {t("Cerco", "Looking up")} {state.ean}…
               </p>
             ) : (
               <>
@@ -520,11 +533,14 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
                 </span>
                 <p className="max-w-60 text-sm text-white/70">
                   {dragging
-                    ? "Rilascia qui la foto"
-                    : "Codice a barre o nome sulla confezione, anche se è aperta"}
+                    ? t("Rilascia qui la foto", "Drop the photo here")
+                    : t(
+                        "Codice a barre o nome sulla confezione, anche se è aperta",
+                        "Barcode or name on the packaging, even if it's been opened",
+                      )}
                 </p>
                 <button onClick={start} className="btn-primary !px-6 !py-3">
-                  <Icon name="camera" /> Avvia fotocamera
+                  <Icon name="camera" /> {t("Avvia fotocamera", "Start camera")}
                 </button>
               </>
             )}
@@ -535,18 +551,21 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       {candidates.length > 0 && (
         <section aria-live="polite" className="card p-3">
           <h2 className="px-2 pt-1 text-lg font-medium">
-            {incerti ? "Forse è uno di questi?" : "È uno di questi?"}
+            {incerti ? t("Forse è uno di questi?", "Could it be one of these?") : t("È uno di questi?", "Is it one of these?")}
           </h2>
           {incerti && (
             <p className="px-2 text-xs text-muted">
-              Somiglianza bassa: controlla bene, oppure prova un&apos;altra foto più vicina al nome.
+              {t(
+                "Somiglianza bassa: controlla bene, oppure prova un'altra foto più vicina al nome.",
+                "Low match: check carefully, or try another photo closer to the name.",
+              )}
             </p>
           )}
           <ul className="mt-2 space-y-1">
             {candidates.map((c) => (
               <li key={c.slug}>
                 <Link
-                  href={`/prodotto/${c.slug}`}
+                  href={path(`/prodotto/${c.slug}`)}
                   onClick={() => stopRef.current()}
                   className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-background"
                 >
@@ -580,29 +599,31 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       {labelStatus === "nessuno" && candidates.length === 0 && state.kind !== "scanning" && (
         <div className="card p-4 text-sm">
           <p>
-            Non ho riconosciuto il prodotto. Prova una foto più vicina al nome o al codice a barre,
-            con buona luce.
+            {t(
+              "Non ho riconosciuto il prodotto. Prova una foto più vicina al nome o al codice a barre, con buona luce.",
+              "I didn't recognise the product. Try a photo closer to the name or the barcode, in good light.",
+            )}
           </p>
           {letto.trim().length >= 3 && (
             <p className="mt-2 text-muted">
-              Ho letto: <span className="italic">«{letto.slice(0, 80)}»</span>
+              {t("Ho letto:", "I read:")} <span className="italic">«{letto.slice(0, 80)}»</span>
             </p>
           )}
           <Link
             href={
               letto.trim().length >= 3
-                ? `/cerca?q=${encodeURIComponent(letto.slice(0, 60))}`
-                : "/cerca"
+                ? path(`/cerca?q=${encodeURIComponent(letto.slice(0, 60))}`)
+                : path("/cerca")
             }
             className="btn-secondary mt-3"
           >
             <Icon name="search" />{" "}
-            {letto.trim().length >= 3 ? "Cerca questo testo" : "Cerca per nome"}
+            {letto.trim().length >= 3 ? t("Cerca questo testo", "Search for this text") : t("Cerca per nome", "Search by name")}
           </Link>
         </div>
       )}
       {labelStatus === "errore" && (
-        <p className="text-sm text-muted">Lettura etichetta: {labelError}</p>
+        <p className="text-sm text-muted">{t("Lettura etichetta:", "Label reading:")} {labelError}</p>
       )}
 
       {state.kind === "errore" && (
@@ -613,27 +634,31 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
       {state.kind === "non_trovato" && (
         <div className="card p-4 text-sm">
           <p>
-            Il prodotto <strong>{state.ean}</strong> non è ancora nel catalogo.
+            {t("Il prodotto", "The product")} <strong>{state.ean}</strong>{" "}
+            {t("non è ancora nel catalogo.", "isn't in the catalogue yet.")}
           </p>
-          <Link href={`/aggiungi?ean=${state.ean}`} className="btn-primary mt-3">
-            Aggiungilo con 2 foto
+          <Link href={path(`/aggiungi?ean=${state.ean}`)} className="btn-primary mt-3">
+            {t("Aggiungilo con 2 foto", "Add it with 2 photos")}
           </Link>
           <LinkBarcode ean={state.ean} />
         </div>
       )}
       {state.kind === "in_attesa" && (
         <p className="card p-4 text-sm">
-          Questo prodotto è stato appena aggiunto ed è in attesa di verifica. Torna tra poco!
+          {t(
+            "Questo prodotto è stato appena aggiunto ed è in attesa di verifica. Torna tra poco!",
+            "This product has just been added and is waiting to be checked. Come back soon!",
+          )}
         </p>
       )}
 
       <div className="flex items-center gap-3 pt-2 text-xs text-muted">
-        <span className="h-px flex-1 bg-border" /> oppure <span className="h-px flex-1 bg-border" />
+        <span className="h-px flex-1 bg-border" /> {t("oppure", "or")} <span className="h-px flex-1 bg-border" />
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <label className="btn-secondary cursor-pointer !py-2.5 sm:!py-3">
-          <Icon name="camera" /> Scatta foto
+          <Icon name="camera" /> {t("Scatta foto", "Take photo")}
           <input
             type="file"
             accept="image/*"
@@ -646,7 +671,7 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
           />
         </label>
         <label className="btn-secondary cursor-pointer !py-2.5 sm:!py-3">
-          <Icon name="image" /> Dalla galleria
+          <Icon name="image" /> {t("Dalla galleria", "From gallery")}
           <input
             type="file"
             accept="image/*,.heic,.heif"
@@ -660,9 +685,14 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         </label>
       </div>
       <p className="-mt-2 text-center text-xs text-muted">
-        Foto del codice a barre o della confezione, fino a {MAX_PHOTOS} insieme (es. fronte e
-        retro).
-        <span className="hidden sm:inline"> Puoi anche trascinarle qui o incollarle.</span>
+        {t(
+          `Foto del codice a barre o della confezione, fino a ${MAX_PHOTOS} insieme (es. fronte e retro).`,
+          `Photos of the barcode or the packaging, up to ${MAX_PHOTOS} at once (e.g. front and back).`,
+        )}
+        <span className="hidden sm:inline">
+          {" "}
+          {t("Puoi anche trascinarle qui o incollarle.", "You can also drag them here or paste them.")}
+        </span>
       </p>
 
       <form
@@ -673,17 +703,17 @@ export function Scanner({ aiVision }: { aiVision: boolean }) {
         className="flex gap-2"
       >
         <label htmlFor="ean" className="sr-only">
-          Codice a barre
+          {t("Codice a barre", "Barcode")}
         </label>
         <input
           id="ean"
           inputMode="numeric"
-          placeholder="Oppure digita il codice (EAN)"
+          placeholder={t("Oppure digita il codice (EAN)", "Or type the barcode (EAN)")}
           value={manual}
           onChange={(e) => setManual(e.target.value)}
           className="input"
         />
-        <button className="btn-secondary">Cerca</button>
+        <button className="btn-secondary">{t("Cerca", "Search")}</button>
       </form>
     </div>
   );

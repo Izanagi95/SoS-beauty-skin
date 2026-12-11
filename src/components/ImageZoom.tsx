@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "@/lib/i18n/client";
 import { largeImageUrl } from "@/lib/ui/large-image";
 import { Icon } from "./Icon";
 
@@ -24,6 +25,7 @@ export function ZoomableImage({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
   if (!src) return <>{children}</>;
   const show = (e: { preventDefault(): void; stopPropagation(): void }) => {
     e.preventDefault();
@@ -35,7 +37,7 @@ export function ZoomableImage({
       <span
         role="button"
         tabIndex={0}
-        aria-label={alt ? `Ingrandisci la foto: ${alt}` : "Ingrandisci la foto"}
+        aria-label={alt ? t(`Ingrandisci la foto: ${alt}`, `Enlarge photo: ${alt}`) : t("Ingrandisci la foto", "Enlarge photo")}
         className={`group relative inline-flex cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:outline-accent ${className}`}
         onClick={show}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && show(e)}
@@ -55,6 +57,7 @@ export function ZoomableImage({
 
 function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   const [cur, setCur] = useState(() => largeImageUrl(src));
+  const { t } = useI18n();
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -139,7 +142,7 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={alt || "Foto ingrandita"}
+      aria-label={alt || t("Foto ingrandita", "Enlarged photo")}
       className="fixed inset-0 z-[100] flex touch-none items-center justify-center bg-black/90 select-none"
       // Nell'albero di React la finestra sta dentro la scheda-link: i clic qui non devono aprire il prodotto
       onClick={(e) => {
@@ -214,13 +217,15 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
         onPointerDown={(e) => e.stopPropagation()}
         onPointerUp={(e) => e.stopPropagation()}
         onClick={close}
-        aria-label="Chiudi"
+        aria-label={t("Chiudi", "Close")}
         className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
       >
         <Icon name="close" className="h-6 w-6" />
       </button>
       <p className="pointer-events-none absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] px-4 text-center text-xs text-white/70">
-        {view.s > 1 ? "Trascina per spostarti · doppio tocco per tornare" : "Due dita o doppio tocco per ingrandire"}
+        {view.s > 1
+          ? t("Trascina per spostarti · doppio tocco per tornare", "Drag to move around · double-tap to go back")
+          : t("Due dita o doppio tocco per ingrandire", "Pinch or double-tap to zoom")}
       </p>
     </div>,
     document.body,

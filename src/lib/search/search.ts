@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeQuery } from "./normalize";
 import { concernPgRegex, type Concern } from "@/lib/catalog/concerns";
+import type { Lang } from "@/lib/i18n/locales";
 
 export const SORTS = {
   rilevanza: "Più pertinenti",
@@ -12,6 +13,15 @@ export const SORTS = {
   prezzo: "Prezzo più basso",
 } as const;
 export type Sort = keyof typeof SORTS;
+const SORTS_EN: Record<Sort, string> = {
+  rilevanza: "Most relevant",
+  voto: "Highest verified rating",
+  difetti: "Fewest reported flaws",
+  qualita_prezzo: "Best value for money",
+  prezzo: "Lowest price",
+};
+/** Etichetta dell'ordinamento nella lingua giusta */
+export const sortLabel = (id: Sort, lang: Lang) => (lang === "en" ? SORTS_EN[id] : SORTS[id]);
 
 export interface SearchParams {
   q?: string;

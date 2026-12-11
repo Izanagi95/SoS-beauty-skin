@@ -7,41 +7,62 @@ import { prisma } from "@/lib/db/prisma";
 import { scoreSpam } from "@/lib/spam/score";
 import { rateLimit } from "@/lib/security";
 import { deleteFile, saveFile, UploadError } from "@/lib/storage";
+import { getActionI18n } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/locales";
 
 export interface ReviewFormState {
   error?: string;
-  fieldErrors?: Partial<Record<"voto" | "testo" | "mesiUtilizzo" | "pro" | "contro" | "scontrino", string>>;
+  fieldErrors?: Partial<
+    Record<"voto" | "testo" | "mesiUtilizzo" | "pro" | "contro" | "scontrino", string>
+  >;
 }
 
-const reviewSchema = z.object({
-  productId: z.string().uuid(),
-  voto: z.coerce.number().int().min(1, "Scegli un voto").max(5),
-  // Facoltativo: bastano le stelle. Se c'è, almeno una frase
-  testo: z
-    .string()
-    .trim()
-    .max(3000, "Massimo 3000 caratteri")
-    .refine((t) => t.length === 0 || t.length >= 15, "Scrivi almeno una frase (15 caratteri) o lascia vuoto")
-    .optional()
-    .default(""),
-  mesiUtilizzo: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : v),
-    z.coerce.number().int().min(0).max(120).optional(),
-  ),
-  ricomprerei: z.enum(["si", "no"]).optional(),
-  pro: z.string().trim().max(300).optional(),
-  contro: z.string().trim().max(300).optional(),
-});
+// Lo schema è costruito nella lingua della richiesta (messaggi di errore tradotti)
+const reviewSchema = (t: T) =>
+  z.object({
+    productId: z.string().uuid(),
+    voto: z.coerce.number().int().min(1, t("Scegli un voto", "Choose a rating")).max(5),
+    // Facoltativo: bastano le stelle. Se c'è, almeno una frase
+    testo: z
+      .string()
+      .trim()
+      .max(3000, t("Massimo 3000 caratteri", "3000 characters max"))
+      .refine(
+        (t) => t.length === 0 || t.length >= 15,
+        t(
+          "Scrivi almeno una frase (15 caratteri) o lascia vuoto",
+          "Write at least one sentence (15 characters) or leave it empty",
+        ),
+      )
+      .optional()
+      .default(""),
+    mesiUtilizzo: z.preprocess(
+      (v) => (v === "" || v == null ? undefined : v),
+      z.coerce.number().int().min(0).max(120).optional(),
+    ),
+    ricomprerei: z.enum(["si", "no"]).optional(),
+    pro: z.string().trim().max(300).optional(),
+    contro: z.string().trim().max(300).optional(),
+  });
 
 export async function submitReview(_: ReviewFormState, form: FormData): Promise<ReviewFormState> {
+  const { t, p } = await getActionI18n();
   const user = await getCurrentUser();
-  if (!user) return { error: "Devi accedere per scrivere una recensione." };
+  if (!user)
+    return {
+      error: t("Devi accedere per scrivere una recensione.", "Please sign in to write a review."),
+    };
 
   if (!rateLimit(`review:${user.id}`, 10, 60 * 60_000)) {
-    return { error: "Hai inviato troppe recensioni in poco tempo. Riprova più tardi." };
+    return {
+      error: t(
+        "Hai inviato troppe recensioni in poco tempo. Riprova più tardi.",
+        "You’ve sent lots of reviews in a short time. Please try again later.",
+      ),
+    };
   }
 
-  const parsed = reviewSchema.safeParse(Object.fromEntries(form));
+  const parsed = reviewSchema(t).safeParse(Object.fromEntries(form));
   if (!parsed.success) {
     const fieldErrors: ReviewFormState["fieldErrors"] = {};
     for (const issue of parsed.error.issues) {
@@ -53,7 +74,8 @@ export async function submitReview(_: ReviewFormState, form: FormData): Promise<
   const d = parsed.data;
 
   const product = await prisma.product.findUnique({ where: { id: d.productId } });
-  if (!product || product.stato !== "approvata") return { error: "Prodotto non trovato." };
+  if (!product || product.stato !== "approvata")
+    return { error: t("Prodotto non trovato.", "Product not found.") };
 
   const [altri, recenti] = await Promise.all([
     prisma.review.findMany({
@@ -66,7 +88,11 @@ export async function submitReview(_: ReviewFormState, form: FormData): Promise<
       where: { userId: user.id, creatoIl: { gte: new Date(Date.now() - 24 * 3600 * 1000) } },
     }),
   ]);
-  const spam = scoreSpam({ testo: d.testo, altriTesti: altri.map((a) => a.testo), recensioniUltime24h: recenti });
+  const spam = scoreSpam({
+    testo: d.testo,
+    altriTesti: altri.map((a) => a.testo),
+    recensioniUltime24h: recenti,
+  });
 
   // Il file dello scontrino viene validato prima di toccare il database
   const scontrino = form.get("scontrino");
@@ -76,7 +102,7 @@ export async function submitReview(_: ReviewFormState, form: FormData): Promise<
     try {
       filePath = await saveFile("scontrini", newReceipt, user.id, true);
     } catch (e) {
-      if (e instanceof UploadError) return { fieldErrors: { scontrino: e.message } };
+      if (e instanceof UploadError) return { fieldErrors: { scontrino: t(e.message, e.en) } };
       throw e;
     }
   }
@@ -110,5 +136,5 @@ export async function submitReview(_: ReviewFormState, form: FormData): Promise<
     if (old?.filePath) await deleteFile("scontrini", old.filePath);
   }
 
-  redirect(`/profilo?inviata=1`);
+  redirect(p("/profilo?inviata=1"));
 }

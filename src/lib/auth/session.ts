@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { prisma } from "@/lib/db/prisma";
 import { env, features } from "@/lib/env";
+import { getActionI18n } from "@/lib/i18n/server";
 import { pseudonym } from "@/lib/security";
 import { supabaseServer } from "./supabase";
 
@@ -78,14 +79,18 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return { id: identity.id, email: identity.email, nome: profile.nome, isAdmin: profile.ruolo === "admin" };
 });
 
+/** `next` è il percorso senza lingua: qui diventa quello nella lingua della richiesta. */
 export async function requireUser(next = "/"): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect(`/accedi?next=${encodeURIComponent(next)}`);
+  if (!user) {
+    const { p } = await getActionI18n();
+    redirect(p(`/accedi?next=${encodeURIComponent(p(next))}`));
+  }
   return user;
 }
 
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser("/admin");
-  if (!user.isAdmin) redirect("/");
+  if (!user.isAdmin) redirect((await getActionI18n()).p("/"));
   return user;
 }

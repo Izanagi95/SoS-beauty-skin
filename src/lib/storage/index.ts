@@ -31,13 +31,21 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 const LOCAL_ROOT = path.resolve("uploads");
 
-export class UploadError extends Error {}
+/** Errore mostrato all'utente: `message` in italiano, `en` in inglese (usare t(e.message, e.en)). */
+export class UploadError extends Error {
+  constructor(
+    message: string,
+    readonly en: string,
+  ) {
+    super(message);
+  }
+}
 
 export function validateUpload(file: File, allowPdf = false): string {
   const ext = ALLOWED.get(file.type);
-  if (!ext || (ext === "pdf" && !allowPdf)) throw new UploadError("Formato file non supportato");
-  if (file.size === 0) throw new UploadError("File vuoto");
-  if (file.size > MAX_UPLOAD_BYTES) throw new UploadError("File troppo grande (max 5 MB)");
+  if (!ext || (ext === "pdf" && !allowPdf)) throw new UploadError("Formato file non supportato", "Unsupported file format");
+  if (file.size === 0) throw new UploadError("File vuoto", "Empty file");
+  if (file.size > MAX_UPLOAD_BYTES) throw new UploadError("File troppo grande (max 5 MB)", "File too large (max 5 MB)");
   return ext;
 }
 
@@ -48,7 +56,7 @@ export async function saveFile(bucket: Bucket, file: File, prefix: string, allow
   // Il tipo dichiarato dal browser non basta: controlla i primi byte
   const real = sniffMime(bytes);
   const ext = real ? ALLOWED.get(real) : undefined;
-  if (!real || !ext || (ext === "pdf" && !allowPdf)) throw new UploadError("Il file non è un'immagine valida");
+  if (!real || !ext || (ext === "pdf" && !allowPdf)) throw new UploadError("Il file non è un'immagine valida", "The file isn't a valid image");
   const key = `${prefix}/${randomUUID()}.${ext}`;
 
   if (features.supabase) {

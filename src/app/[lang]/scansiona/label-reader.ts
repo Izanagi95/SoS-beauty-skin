@@ -1,6 +1,7 @@
 "use client";
 
 import type { Worker } from "tesseract.js";
+import type { Lang } from "@/lib/i18n/locales";
 
 export interface Candidate {
   slug: string;
@@ -51,22 +52,24 @@ async function ocr(image: Blob): Promise<string> {
  * Con l'IA configurata la foto va al server (più precisa con loghi e scritte stilizzate),
  * altrimenti il testo viene letto sul telefono e al server arriva solo il testo.
  */
-export async function readLabel(image: Blob, aiVision: boolean): Promise<LabelResult> {
+export async function readLabel(image: Blob, aiVision: boolean, lang: Lang = "it"): Promise<LabelResult> {
   let res: Response;
+  // La lingua dei messaggi d'errore: questa API non passa dal proxy
+  const url = `/api/riconosci?lang=${lang}`;
   if (aiVision) {
     const form = new FormData();
     form.append("foto", image, "etichetta.jpg");
-    res = await fetch("/api/riconosci", { method: "POST", body: form });
+    res = await fetch(url, { method: "POST", body: form });
   } else {
     const testo = await ocr(image);
-    res = await fetch("/api/riconosci", {
+    res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ testo }),
     });
   }
   if (!res.ok)
-    throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Errore");
+    throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? (lang === "en" ? "Error" : "Errore"));
   return res.json();
 }
 

@@ -1,3 +1,5 @@
+import { getI18n } from "@/lib/i18n/server";
+
 /** Pezzi per gli scheletri di caricamento: stessa forma delle pagine vere, così niente salta quando arrivano i dati. */
 
 export function Bar({ className = "" }: { className?: string }) {
@@ -43,12 +45,13 @@ export function Chips({ n = 5, className = "mt-4" }: { n?: number; className?: s
 }
 
 /** Contenitore comune: annuncia il caricamento agli screen reader. */
-export function SkeletonPage({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
+export async function SkeletonPage({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
+  const { t } = await getI18n();
   return (
     <main
       className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 py-6 sm:py-10`}
       aria-busy="true"
-      aria-label="Caricamento"
+      aria-label={t("Caricamento", "Loading")}
     >
       {children}
     </main>

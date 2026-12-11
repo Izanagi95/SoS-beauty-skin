@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/lib/i18n/client";
 import { track } from "@/lib/analytics";
 import { Icon } from "@/components/Icon";
 
 /** Apre il menu di condivisione nativo del telefono (WhatsApp, ecc.), altrimenti copia il link. */
 export function ShareButton({ title, text }: { title: string; text: string }) {
   const [copied, setCopied] = useState(false);
+  const { t } = useI18n();
 
   async function share() {
     const url = window.location.href;
@@ -28,10 +30,10 @@ export function ShareButton({ title, text }: { title: string; text: string }) {
     <button type="button" onClick={share} className="btn-secondary">
       {copied ? (
         <>
-          <Icon name="check" /> Link copiato
+          <Icon name="check" /> {t("Link copiato", "Link copied")}
         </>
       ) : (
-        "Condividi scheda"
+        t("Condividi scheda", "Share product")
       )}
     </button>
   );

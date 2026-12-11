@@ -5,6 +5,8 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { publicUrl, saveFile, UploadError } from "@/lib/storage";
+import { getActionI18n } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/locales";
 import { rateLimit } from "@/lib/security";
 import { buildSearchText, detectFragranceFree, detectSkinTypes } from "./attributes";
 import { cleanEan, isValidEan } from "./ean";
@@ -16,25 +18,32 @@ export interface AddProductState {
   fieldErrors?: Partial<Record<"nome" | "brand" | "ean" | "fronte" | "retro", string>>;
 }
 
-const schema = z.object({
-  nome: z.string().trim().min(3, "Nome troppo corto").max(150),
-  brand: z.string().trim().min(2, "Indica il brand").max(80),
-  ean: z
-    .string()
-    .transform(cleanEan)
-    .refine((v) => v === "" || isValidEan(v), "Codice a barre non valido"),
-  ingredienti: z.string().trim().max(5000).optional(),
-});
+const makeSchema = (t: T) =>
+  z.object({
+    nome: z.string().trim().min(3, t("Nome troppo corto", "Name too short")).max(150),
+    brand: z.string().trim().min(2, t("Indica il brand", "Enter the brand")).max(80),
+    ean: z
+      .string()
+      .transform(cleanEan)
+      .refine((v) => v === "" || isValidEan(v), t("Codice a barre non valido", "Invalid barcode")),
+    ingredienti: z.string().trim().max(5000).optional(),
+  });
 
 export async function addProduct(_: AddProductState, form: FormData): Promise<AddProductState> {
+  const { t, p } = await getActionI18n();
   const user = await getCurrentUser();
-  if (!user) return { error: "Devi accedere per aggiungere un prodotto." };
+  if (!user) return { error: t("Devi accedere per aggiungere un prodotto.", "You need to sign in to add a product.") };
 
   if (!rateLimit(`product:${user.id}`, 10, 60 * 60_000)) {
-    return { error: "Hai aggiunto troppi prodotti in poco tempo. Riprova più tardi." };
+    return {
+      error: t(
+        "Hai aggiunto troppi prodotti in poco tempo. Riprova più tardi.",
+        "You've added too many products in a short time. Try again later.",
+      ),
+    };
   }
 
-  const parsed = schema.safeParse({
+  const parsed = makeSchema(t).safeParse({
     nome: form.get("nome"),
     brand: form.get("brand"),
     ean: form.get("ean") ?? "",
@@ -50,15 +59,20 @@ export async function addProduct(_: AddProductState, form: FormData): Promise<Ad
   const fronte = form.get("fronte");
   const retro = form.get("retro");
   if (!(fronte instanceof File) || fronte.size === 0)
-    return { fieldErrors: { fronte: "Serve la foto frontale" } };
+    return { fieldErrors: { fronte: t("Serve la foto frontale", "We need a photo of the front") } };
   if (!(retro instanceof File) || retro.size === 0)
-    return { fieldErrors: { retro: "Serve la foto del retro" } };
+    return { fieldErrors: { retro: t("Serve la foto del retro", "We need a photo of the back") } };
 
   if (d.ean) {
     const exists = await prisma.product.findUnique({ where: { ean: d.ean } });
     if (exists) {
-      if (exists.stato === "approvata") redirect(`/prodotto/${exists.slug}`);
-      return { error: "Questo prodotto è già stato segnalato ed è in attesa di verifica." };
+      if (exists.stato === "approvata") redirect(p(`/prodotto/${exists.slug}`));
+      return {
+        error: t(
+          "Questo prodotto è già stato segnalato ed è in attesa di verifica.",
+          "This product has already been submitted and is waiting to be checked.",
+        ),
+      };
     }
   }
 
@@ -68,7 +82,7 @@ export async function addProduct(_: AddProductState, form: FormData): Promise<Ad
     fronteKey = await saveFile("prodotti", fronte, user.id);
     retroKey = await saveFile("prodotti", retro, user.id);
   } catch (e) {
-    if (e instanceof UploadError) return { error: e.message };
+    if (e instanceof UploadError) return { error: t(e.message, e.en) };
     throw e;
   }
 
@@ -99,7 +113,7 @@ export async function addProduct(_: AddProductState, form: FormData): Promise<Ad
     },
   });
 
-  redirect("/profilo?prodotto=1");
+  redirect(p("/profilo?prodotto=1"));
 }
 
 export type LinkBarcodeResult =
@@ -110,14 +124,22 @@ export type LinkBarcodeResult =
  * (tipicamente importato da un sito brand, che non pubblica i codici).
  */
 export async function linkBarcode(rawEan: string, slug: string): Promise<LinkBarcodeResult> {
+  const { t } = await getActionI18n();
   const user = await getCurrentUser();
   if (!user)
-    return { ok: false, error: "Accedi per collegare il codice al prodotto.", login: true };
+    return {
+      ok: false,
+      error: t("Accedi per collegare il codice al prodotto.", "Sign in to link the barcode to the product."),
+      login: true,
+    };
   if (!rateLimit(`link-ean:${user.id}`, 20, 60 * 60_000)) {
-    return { ok: false, error: "Troppi collegamenti in poco tempo. Riprova più tardi." };
+    return {
+      ok: false,
+      error: t("Troppi collegamenti in poco tempo. Riprova più tardi.", "Too many links in a short time. Try again later."),
+    };
   }
   const ean = cleanEan(rawEan);
-  if (!isValidEan(ean)) return { ok: false, error: "Codice a barre non valido." };
+  if (!isValidEan(ean)) return { ok: false, error: t("Codice a barre non valido.", "Invalid barcode.") };
 
   const taken = await prisma.product.findUnique({
     where: { ean },
@@ -126,13 +148,13 @@ export async function linkBarcode(rawEan: string, slug: string): Promise<LinkBar
   if (taken)
     return taken.stato === "approvata"
       ? { ok: true, slug: taken.slug }
-      : { ok: false, error: "Codice già in verifica." };
+      : { ok: false, error: t("Codice già in verifica.", "This barcode is already being checked.") };
 
   // Solo prodotti approvati e ancora senza codice: non si sovrascrive mai un codice esistente
   const { count } = await prisma.product.updateMany({
     where: { slug, ean: null, stato: "approvata" },
     data: { ean, eanCollegatoDa: user.id },
   });
-  if (count === 0) return { ok: false, error: "Questo prodotto ha già un codice a barre." };
+  if (count === 0) return { ok: false, error: t("Questo prodotto ha già un codice a barre.", "This product already has a barcode.") };
   return { ok: true, slug };
 }

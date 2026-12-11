@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { useI18n } from "@/lib/i18n/client";
 
 /** Pagine in cui su mobile si vedono le note a piè di pagina; nelle altre (app) bastano su desktop. */
 const MOBILE_FOOTER = ["/", "/come-funziona"];
@@ -12,7 +13,8 @@ const MOBILE_FOOTER = ["/", "/come-funziona"];
  */
 export function SiteFooter({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const mobile = MOBILE_FOOTER.includes(path);
+  const { p } = useI18n();
+  const mobile = MOBILE_FOOTER.some((m) => p(m) === path);
   return (
     <>
       <footer
