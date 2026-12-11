@@ -47,3 +47,6 @@ export function productTypePg(nome: string): { si: string; no: string | null } |
   const prima = RULES.slice(0, i).map(([re]) => `(${pg(re)})`);
   return { si: pg(RULES[i][0]), no: prima.length ? prima.join("|") : null };
 }
+
+/** Le etichette di tutti i tipi (per i test delle traduzioni) */
+export const RULES_LABELS = RULES.map(([, l]) => l);
