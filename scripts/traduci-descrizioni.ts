@@ -26,7 +26,7 @@ const IT_WORDS = /\b(della|delle|pelle|il|che|per|con|una|questo|viso|non|sono|g
 export const isItalian = (t: string) => (t.match(IT_WORDS)?.length ?? 0) / Math.max(t.split(/\s+/).length, 1) > 0.08;
 
 const PROMPT = (testo: string) => `Traduci in italiano questa descrizione di un prodotto skincare.
-Regole: mantieni gli a capo e le righe che finiscono con ":" (sono titoli); non tradurre nomi di marche,
+Regole: mantieni gli a capo; le righe che finiscono con ":" sono titoli: traducili anche loro (es. "Benefits:" -> "Benefici:", "How to use:" -> "Modo d'uso:") e lascia i ":" finali; non tradurre nomi di marche,
 prodotti e ingredienti INCI; non aggiungere né togliere informazioni; tono naturale e semplice.
 Rispondi solo con JSON: {"it": "<traduzione>"}
 
