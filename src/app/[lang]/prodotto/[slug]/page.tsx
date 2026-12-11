@@ -13,6 +13,8 @@ import { getI18n } from "@/lib/i18n/server";
 import { getProductBySlug, getSimilarProducts } from "@/lib/catalog/queries";
 import { explainIngredients } from "@/lib/catalog/ingredients";
 import { ProductCard } from "@/components/ProductCard";
+import { ReviewBody } from "@/components/ReviewBody";
+import type { ReviewTranslations } from "@/lib/reviews/translate";
 import { MIN_REVIEWS_FOR_SUMMARY } from "@/lib/env";
 import { badgeName } from "@/lib/reviews/badges";
 import { Icon, StarIcon } from "@/components/Icon";
@@ -116,7 +118,16 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
   const { t, p, lang, locale } = await getI18n();
   const data = await getProductBySlug(slug);
   if (!data) notFound();
-  const { product, reviews, stats, summary, counterfeitWarning } = data;
+  const { product, reviews, stats, counterfeitWarning } = data;
+  // Riassunto nella lingua della pagina (i riassunti vecchi hanno solo l'italiano)
+  const inLingua = (pts: SummaryPoint[]) =>
+    lang === "en" ? pts.map((x) => ({ ...x, testo: x.testoEn ?? x.testo })) : pts;
+  const summary = data.summary && {
+    ...data.summary,
+    pro: inLingua(data.summary.pro),
+    contro: inLingua(data.summary.contro),
+    difetti: inLingua(data.summary.difetti),
+  };
   const nome = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
   const voto = stats.votoReale ?? stats.votoMedio;
   // In inglese il testo originale (quasi sempre già in inglese), in italiano la traduzione se c'è
@@ -447,29 +458,12 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
                     {t("Acquisto verificato", "Verified purchase")}
                   </span>
                 )}
-                {r.testo && (
-                  <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{r.testo}</p>
-                )}
-                {(r.pro || r.contro) && (
-                  <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                    {r.pro && (
-                      <div className="rounded-xl bg-ok-soft/60 p-3">
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-ok">
-                          {t("Pro", "Pros")}
-                        </dt>
-                        <dd className="mt-1">{r.pro}</dd>
-                      </div>
-                    )}
-                    {r.contro && (
-                      <div className="rounded-xl bg-accent-soft/60 p-3">
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-accent">
-                          {t("Contro", "Cons")}
-                        </dt>
-                        <dd className="mt-1">{r.contro}</dd>
-                      </div>
-                    )}
-                  </dl>
-                )}
+                <ReviewBody
+                  originale={{ testo: r.testo, pro: r.pro, contro: r.contro }}
+                  traduzione={
+                    r.lingua !== lang ? ((r.traduzioni as ReviewTranslations | null)?.[lang] ?? null) : null
+                  }
+                />
                 {r.user.badge.length > 0 && (
                   <p className="mt-3 text-xs text-muted">
                     {r.user.badge.map((b) => badgeName(b, lang)).join(" · ")}

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db/prisma";
 import { buildSearchText, detectSkinTypes } from "@/lib/catalog/attributes";
 import { slugify } from "@/lib/catalog/slug";
 import { recomputeUserStats, regenerateSummary } from "@/lib/reviews/service";
+import { translateReview } from "@/lib/reviews/translate";
 import { deleteFile } from "@/lib/storage";
 
 const id = z.string().uuid();
@@ -27,6 +28,14 @@ async function afterReviewChange(reviewId: string) {
   if (r.product.brand) revalidateLocalized(`/brand/${r.product.brand.slug}`);
   revalidateLocalized("/admin");
   after(async () => {
+    // Traduzione nell'altra lingua del sito, una volta sola per ogni versione approvata
+    if (r.stato === "approvata" && r.traduzioni == null) {
+      try {
+        await translateReview(r.id);
+      } catch (e) {
+        console.error("Recensione non tradotta", r.id, e);
+      }
+    }
     try {
       await regenerateSummary(r.productId);
       revalidateLocalized(`/prodotto/${r.product.slug}`);

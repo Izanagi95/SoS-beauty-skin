@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { scoreSpam } from "@/lib/spam/score";
 import { rateLimit } from "@/lib/security";
 import { deleteFile, saveFile, UploadError } from "@/lib/storage";
@@ -118,6 +119,9 @@ export async function submitReview(_: ReviewFormState, form: FormData): Promise<
     // Ogni modifica del testo torna in moderazione. L'acquisto già verificato resta verificato
     // (lo scontrino viene cancellato dopo la verifica); un nuovo scontrino va riverificato.
     stato: "in_attesa" as const,
+    // Testo cambiato: le traduzioni vecchie non valgono più (rifatte alla nuova approvazione)
+    lingua: null,
+    traduzioni: Prisma.DbNull,
     ...(filePath ? { verificata: false } : {}),
   };
   const review = await prisma.review.upsert({

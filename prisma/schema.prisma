@@ -139,6 +139,10 @@ model Review {
   mesiUtilizzo Int?             @map("mesi_utilizzo")
   /// "Lo ricompreresti?" (null = non risposto)
   ricomprerei  Boolean?
+  /// Lingua in cui è scritta (it, en, …), rilevata alla traduzione
+  lingua       String?
+  /// Traduzioni automatiche: { "it"?: { testo, pro, contro }, "en"?: {…} } (vedi src/lib/reviews/translate.ts)
+  traduzioni   Json?
   verificata   Boolean          @default(false)
   stato        ModerationStatus @default(in_attesa)
   spamScore    Float            @default(0) @map("spam_score")

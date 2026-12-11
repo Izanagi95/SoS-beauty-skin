@@ -28,7 +28,7 @@ export function DeleteAccount() {
       </p>
       <label className="block text-sm">
         <span className="label">
-          {t("Scrivi", "Type")} <strong>ELIMINA</strong> {t("per confermare", "to confirm")}
+          {t("Scrivi", "Type")} <strong>{t("ELIMINA", "DELETE")}</strong> {t("per confermare", "to confirm")}
         </span>
         <input name="conferma" autoComplete="off" className="input" />
       </label>

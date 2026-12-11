@@ -25,7 +25,7 @@ async function origin(): Promise<string> {
 
 
 export async function sendMagicLink(_: AuthState, form: FormData): Promise<AuthState> {
-  const { t, p } = await getActionI18n();
+  const { t, p, lang } = await getActionI18n();
   const emailSchema = z.string().trim().toLowerCase().email(t("Email non valida", "Invalid email"));
   const email = emailSchema.safeParse(form.get("email"));
   if (!email.success) return { error: email.error.issues[0].message };
@@ -53,7 +53,11 @@ export async function sendMagicLink(_: AuthState, form: FormData): Promise<AuthS
   const { error } = await sb.auth.signInWithOtp({
     email: email.data,
     // Con le registrazioni chiuse Supabase non crea nuovi utenti: entrano solo gli account esistenti
-    options: { shouldCreateUser: env.emailSignup, emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
+    options: {
+      shouldCreateUser: env.emailSignup,
+      // Lingua per il modello dell'email su Supabase ({{ .Data.lang }}, salvata alla registrazione)
+      data: { lang },
+      emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   // Email sconosciuta con registrazioni chiuse: stessa risposta di un invio riuscito,
   // per non rivelare quali email hanno un account.

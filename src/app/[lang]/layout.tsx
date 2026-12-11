@@ -32,6 +32,8 @@ export async function generateMetadata(): Promise<Metadata> {
       "Search or scan a skincare product: reviews with verified purchase, pros and cons, and flaws found after months of use.",
     ),
     applicationName: "SoS Beauty Skin",
+    // App installabile nella lingua della pagina
+    manifest: lang === "en" ? "/manifest-en.webmanifest" : "/manifest.webmanifest",
     openGraph: { type: "website", locale: lang === "en" ? "en_GB" : "it_IT", siteName: "SoS Beauty Skin" },
   };
 }

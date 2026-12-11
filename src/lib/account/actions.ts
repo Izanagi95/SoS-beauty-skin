@@ -18,7 +18,10 @@ export async function deleteAccountAction(_: DeleteState, form: FormData): Promi
   const { t, p } = await getActionI18n();
   const user = await getCurrentUser();
   if (!user) redirect(p("/accedi"));
-  if (form.get("conferma") !== "ELIMINA") return { error: t("Scrivi ELIMINA per confermare.", "Type ELIMINA to confirm.") };
+  // Parola di conferma nella lingua della pagina (si accettano entrambe)
+  const conferma = String(form.get("conferma") ?? "").trim().toUpperCase();
+  if (conferma !== "ELIMINA" && conferma !== "DELETE")
+    return { error: t("Scrivi ELIMINA per confermare.", "Type DELETE to confirm.") };
 
   const { productSlugs } = await deleteAccount(user.id);
   for (const slug of productSlugs) revalidateLocalized(`/prodotto/${slug}`);
