@@ -22,7 +22,7 @@ function GoogleLogo() {
 
 const PERKS = ["Scrivi recensioni e ottieni il badge verificato", "Accumula punti e badge", "Gratis, senza password"];
 
-export default async function LoginPage(props: PageProps<"/accedi">) {
+export default async function LoginPage(props: PageProps<"/[lang]/accedi">) {
   const sp = await props.searchParams;
   const next = safeRedirectPath(sp.next);
   if (await getCurrentUser()) redirect(next);

@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 
 export const metadata: Metadata = { title: "Scrivi una recensione", robots: { index: false } };
 
-export default async function WriteReviewPage(props: PageProps<"/prodotto/[slug]/recensisci">) {
+export default async function WriteReviewPage(props: PageProps<"/[lang]/prodotto/[slug]/recensisci">) {
   const { slug } = await props.params;
   // Voto scelto con le stelle nella scheda prodotto: il modulo parte già da lì
   const v = Number((await props.searchParams).voto);

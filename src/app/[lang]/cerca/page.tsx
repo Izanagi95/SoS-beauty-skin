@@ -14,7 +14,7 @@ function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-export async function generateMetadata(props: PageProps<"/cerca">): Promise<Metadata> {
+export async function generateMetadata(props: PageProps<"/[lang]/cerca">): Promise<Metadata> {
   const q = one((await props.searchParams).q);
   return {
     title: q ? `Risultati per “${q}”` : "Cerca prodotti skincare",
@@ -22,7 +22,7 @@ export async function generateMetadata(props: PageProps<"/cerca">): Promise<Meta
   };
 }
 
-export default async function SearchPage(props: PageProps<"/cerca">) {
+export default async function SearchPage(props: PageProps<"/[lang]/cerca">) {
   const sp = await props.searchParams;
   const q = one(sp.q)?.slice(0, 100) ?? "";
   const pelle = one(sp.pelle);

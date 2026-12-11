@@ -27,7 +27,7 @@ function Notice({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default async function ProfilePage(props: PageProps<"/profilo">) {
+export default async function ProfilePage(props: PageProps<"/[lang]/profilo">) {
   const sp = await props.searchParams;
   const user = await requireUser("/profilo");
   const [profile, reviews, products, preferiti] = await Promise.all([

@@ -19,7 +19,7 @@ function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-export default async function TrendingPage(props: PageProps<"/tendenze">) {
+export default async function TrendingPage(props: PageProps<"/[lang]/tendenze">) {
   const sp = await props.searchParams;
   const cat = one(sp.categoria);
   const categoria = cat && cat in CATEGORY_LABELS ? cat : undefined;

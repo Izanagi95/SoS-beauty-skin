@@ -1,13 +1,16 @@
 import Link from "next/link";
+import { getI18n } from "@/lib/i18n/server";
 import { AccountLinks } from "./AccountLinks";
+import { LangSwitch } from "./LangSwitch";
 
 /** Header statico: lo stato di accesso viene letto lato client, così le pagine restano cacheabili. */
-export function SiteHeader() {
+export async function SiteHeader() {
+  const { t, p } = await getI18n();
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
       <nav className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3">
         <Link
-          href="/"
+          href={p("/")}
           aria-label="SoS Beauty Skin, home"
           className="mr-auto flex items-center gap-2 text-lg font-semibold tracking-tight"
         >
@@ -17,15 +20,16 @@ export function SiteHeader() {
           <span className="font-display text-xl italic text-accent">Beauty Skin</span>
         </Link>
         {/* Su telefono Cerca e Scansiona sono nella barra in basso */}
-        <Link href="/cerca" className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
-          Cerca
+        <Link href={p("/cerca")} className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
+          {t("Cerca", "Search")}
         </Link>
-        <Link href="/scansiona" className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
-          Scansiona
+        <Link href={p("/scansiona")} className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
+          {t("Scansiona", "Scan")}
         </Link>
-        <Link href="/tendenze" className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
-          Di tendenza
+        <Link href={p("/tendenze")} className="hidden rounded-lg px-3 py-1.5 text-sm hover:bg-surface sm:inline-flex">
+          {t("Di tendenza", "Trending")}
         </Link>
+        <LangSwitch />
         <AccountLinks />
       </nav>
     </header>

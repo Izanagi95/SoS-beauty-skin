@@ -13,7 +13,7 @@ const PROMISES: { icon: IconName; title: string; text: string }[] = [
   { icon: "ban", title: "Zero sponsor", text: "Nessun brand paga per comparire o per alzare un voto." },
 ];
 
-export default async function Home(props: PageProps<"/">) {
+export default async function Home(props: PageProps<"/[lang]">) {
   const sp = await props.searchParams;
   const [top, popolari] = await Promise.all([
     searchProducts({ sort: "voto", limit: 6 }),

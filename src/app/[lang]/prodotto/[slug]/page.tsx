@@ -24,7 +24,7 @@ export async function generateStaticParams() {
   return [];
 }
 
-export async function generateMetadata(props: PageProps<"/prodotto/[slug]">): Promise<Metadata> {
+export async function generateMetadata(props: PageProps<"/[lang]/prodotto/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
   const data = await getProductBySlug(slug);
   if (!data) return { title: "Prodotto non trovato" };
@@ -98,7 +98,7 @@ function initials(name: string) {
     .join("");
 }
 
-export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) {
+export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[slug]">) {
   const { slug } = await props.params;
   const data = await getProductBySlug(slug);
   if (!data) notFound();

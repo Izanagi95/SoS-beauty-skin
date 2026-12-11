@@ -42,7 +42,7 @@ function Decision({ name, value, extra }: { name: string; value: string; extra?:
   );
 }
 
-export default async function AdminPage(props: PageProps<"/admin">) {
+export default async function AdminPage(props: PageProps<"/[lang]/admin">) {
   await requireAdmin();
   const sp = await props.searchParams;
   const tab: Tab = typeof sp.tab === "string" && sp.tab in TABS ? (sp.tab as Tab) : "recensioni";

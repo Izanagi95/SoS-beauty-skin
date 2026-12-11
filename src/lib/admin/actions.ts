@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/i18n/revalidate";
 import { after } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/session";
@@ -23,13 +23,13 @@ async function afterReviewChange(reviewId: string) {
     include: { product: { select: { slug: true, brand: { select: { slug: true } } } } },
   });
   await recomputeUserStats(r.userId);
-  revalidatePath(`/prodotto/${r.product.slug}`);
-  if (r.product.brand) revalidatePath(`/brand/${r.product.brand.slug}`);
-  revalidatePath("/admin");
+  revalidateLocalized(`/prodotto/${r.product.slug}`);
+  if (r.product.brand) revalidateLocalized(`/brand/${r.product.brand.slug}`);
+  revalidateLocalized("/admin");
   after(async () => {
     try {
       await regenerateSummary(r.productId);
-      revalidatePath(`/prodotto/${r.product.slug}`);
+      revalidateLocalized(`/prodotto/${r.product.slug}`);
     } catch (e) {
       console.error("Riassunto non generato", r.productId, e);
     }
@@ -89,8 +89,8 @@ export async function moderateProduct(form: FormData) {
     },
   });
   if (p.creatoDa) await recomputeUserStats(p.creatoDa).catch(() => undefined);
-  revalidatePath("/admin");
-  revalidatePath(`/prodotto/${p.slug}`);
+  revalidateLocalized("/admin");
+  revalidateLocalized(`/prodotto/${p.slug}`);
 }
 
 export async function regenerateSummaryAction(form: FormData) {
@@ -98,6 +98,6 @@ export async function regenerateSummaryAction(form: FormData) {
   const productId = id.parse(form.get("productId"));
   await regenerateSummary(productId);
   const p = await prisma.product.findUniqueOrThrow({ where: { id: productId } });
-  revalidatePath(`/prodotto/${p.slug}`);
-  revalidatePath("/admin");
+  revalidateLocalized(`/prodotto/${p.slug}`);
+  revalidateLocalized("/admin");
 }

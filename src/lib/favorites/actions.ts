@@ -1,6 +1,6 @@
-"use server";
+﻿"use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/i18n/revalidate";
 import { getCurrentUser, requireUser } from "@/lib/auth/session";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
 import { prisma } from "@/lib/db/prisma";
@@ -18,7 +18,7 @@ export async function toggleFavorite(productId: string): Promise<boolean | null>
     if (!product) return false;
     await prisma.favorite.create({ data: { userId: user.id, productId } });
   }
-  revalidatePath("/profilo");
+  revalidateLocalized("/profilo");
   return !existing;
 }
 
@@ -28,5 +28,5 @@ export async function setSkinType(form: FormData): Promise<void> {
   const raw = String(form.get("tipoPelle") ?? "");
   const tipoPelle = raw in SKIN_TYPES ? raw : null;
   await prisma.profile.update({ where: { userId: user.id }, data: { tipoPelle } });
-  revalidatePath("/profilo");
+  revalidateLocalized("/profilo");
 }

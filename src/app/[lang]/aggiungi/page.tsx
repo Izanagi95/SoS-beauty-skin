@@ -4,7 +4,7 @@ import { AddProductForm } from "./AddProductForm";
 
 export const metadata: Metadata = { title: "Aggiungi un prodotto", robots: { index: false } };
 
-export default async function AddProductPage(props: PageProps<"/aggiungi">) {
+export default async function AddProductPage(props: PageProps<"/[lang]/aggiungi">) {
   const sp = await props.searchParams;
   const ean = typeof sp.ean === "string" ? sp.ean : "";
   await requireUser(`/aggiungi${ean ? `?ean=${ean}` : ""}`);

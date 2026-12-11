@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/i18n/revalidate";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DEV_COOKIE } from "@/lib/auth/session";
@@ -19,7 +19,7 @@ export async function deleteAccountAction(_: DeleteState, form: FormData): Promi
   if (form.get("conferma") !== "ELIMINA") return { error: "Scrivi ELIMINA per confermare." };
 
   const { productSlugs } = await deleteAccount(user.id);
-  for (const slug of productSlugs) revalidatePath(`/prodotto/${slug}`);
+  for (const slug of productSlugs) revalidateLocalized(`/prodotto/${slug}`);
 
   if (features.supabase) await (await supabaseServer()).auth.signOut().catch(() => undefined);
   (await cookies()).delete(DEV_COOKIE);

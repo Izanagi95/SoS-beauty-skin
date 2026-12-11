@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 60_000,
   workers: 1,
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}`, locale: "it-IT", trace: "retain-on-failure" },
   projects: [{ name: "mobile", use: { ...devices["Pixel 7"] } }],
   webServer: {
     // Build di produzione con login di sviluppo abilitato (vedi ALLOW_DEV_AUTH in src/lib/env.ts)

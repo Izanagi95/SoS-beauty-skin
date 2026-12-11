@@ -11,7 +11,7 @@ export async function generateStaticParams() {
   return [];
 }
 
-export async function generateMetadata(props: PageProps<"/brand/[slug]">): Promise<Metadata> {
+export async function generateMetadata(props: PageProps<"/[lang]/brand/[slug]">): Promise<Metadata> {
   const brand = await getBrandBySlug((await props.params).slug);
   if (!brand) return { title: "Brand non trovato" };
   return {
@@ -31,7 +31,7 @@ function Grid({ items }: { items: Awaited<ReturnType<typeof searchProducts>> }) 
   );
 }
 
-export default async function BrandPage(props: PageProps<"/brand/[slug]">) {
+export default async function BrandPage(props: PageProps<"/[lang]/brand/[slug]">) {
   const brand = await getBrandBySlug((await props.params).slug);
   if (!brand) notFound();
   const nome = brand.nome.replace(/-/g, " ");
