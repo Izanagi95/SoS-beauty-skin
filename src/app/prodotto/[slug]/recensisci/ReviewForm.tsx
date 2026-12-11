@@ -93,7 +93,7 @@ export function ReviewForm({
       if (el && d[n]) el.value = d[n];
     }
     // localStorage esiste solo nel browser: il ripristino va fatto dopo l'idratazione
-    if (d.voto) setVoto(d.voto);
+    setVoto((v) => d.voto || v); // la bozza senza voto non cancella quello scelto con le stelle
     setRestored(true);
   }, [draftKey, initial]);
 
