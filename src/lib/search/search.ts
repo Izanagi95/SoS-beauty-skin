@@ -25,6 +25,12 @@ export interface SearchParams {
   categoria?: string;
   /** Problema della pelle (acne, macchie…): cercato in nome, ingredienti e descrizione */
   problema?: Concern;
+  /** Almeno uno di questi problemi (prodotti simili) */
+  problemi?: Concern[];
+  /** Tipo di prodotto (per i prodotti simili): regex Postgres che il nome deve e non deve rispettare */
+  tipo?: { si: string; no: string | null };
+  /** Prodotto da escludere (quello che si sta guardando) */
+  escludiId?: string;
   limit?: number;
   offset?: number;
 }
@@ -77,6 +83,15 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
       Prisma.sql`(p.nome || ' ' || coalesce(p.ingredienti, '') || ' ' || coalesce(p.descrizione, '')) ~* ${concernPgRegex(p.problema)}`,
     );
   }
+
+  if (p.problemi?.length) {
+    where.push(
+      Prisma.sql`(p.nome || ' ' || coalesce(p.ingredienti, '') || ' ' || coalesce(p.descrizione, '')) ~* ${p.problemi.map((c) => `(${concernPgRegex(c)})`).join("|")}`,
+    );
+  }
+  if (p.tipo) where.push(Prisma.sql`p.nome ~* ${p.tipo.si}`);
+  if (p.tipo?.no) where.push(Prisma.sql`p.nome !~* ${p.tipo.no}`);
+  if (p.escludiId) where.push(Prisma.sql`p.id <> ${p.escludiId}::uuid`);
 
   const score = q
     ? Prisma.sql`(word_similarity(${q}, p.search_text)

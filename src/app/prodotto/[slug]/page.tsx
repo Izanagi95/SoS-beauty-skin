@@ -11,7 +11,9 @@ import { storeName } from "@/lib/search/search";
 import { SKIN_TYPES } from "@/lib/catalog/attributes";
 import { CATEGORY_LABELS } from "@/lib/catalog/obf";
 import { productType } from "@/lib/catalog/product-type";
-import { getProductBySlug } from "@/lib/catalog/queries";
+import { getProductBySlug, getSimilarProducts } from "@/lib/catalog/queries";
+import { explainIngredients } from "@/lib/catalog/ingredients";
+import { ProductCard } from "@/components/ProductCard";
 import { MIN_REVIEWS_FOR_SUMMARY } from "@/lib/env";
 import { badgeName } from "@/lib/reviews/badges";
 import { Icon, StarIcon } from "@/components/Icon";
@@ -103,6 +105,8 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
   const { product, reviews, stats, summary, counterfeitWarning } = data;
   const nome = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
   const voto = stats.votoReale ?? stats.votoMedio;
+  const spiegati = explainIngredients(product.ingredienti);
+  const simili = await getSimilarProducts(product);
   const reviewHref = `/prodotto/${product.slug}/recensisci`;
   // Pagina del prodotto da cui l'abbiamo importato (sito della marca o rivenditore): link diretto, mai una ricerca
   const sourceLink =
@@ -487,6 +491,41 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
           </summary>
           <p className="mt-4 text-sm leading-relaxed text-muted">{product.ingredienti}</p>
         </details>
+      )}
+
+      {spiegati.length > 0 && (
+        <section aria-labelledby="ingredienti-spiegati" className="card mt-6 p-5 sm:p-6">
+          <h2 id="ingredienti-spiegati" className="text-2xl font-medium">
+            Ingredienti spiegati
+          </h2>
+          <p className="mt-1 text-xs text-muted">
+            Cosa fanno di solito gli ingredienti più noti di questa formula. Non è un parere medico.
+          </p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {spiegati.map((i) => (
+              <li key={i.nome} className="text-sm">
+                <span className={i.tipo === "attenzione" ? "font-medium text-amber-700" : "font-medium"}>
+                  {i.tipo === "attenzione" ? "⚠ " : "✓ "}
+                  {i.nome}
+                </span>
+                <span className="block text-muted">{i.spiegazione}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {simili.length > 0 && (
+        <section aria-labelledby="simili" className="mt-10">
+          <h2 id="simili" className="text-2xl font-medium">
+            Prodotti simili
+          </h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {simili.map((p) => (
+              <ProductCard key={p.id} p={p} />
+            ))}
+          </div>
+        </section>
       )}
 
       <p className="mt-8 text-xs text-muted">

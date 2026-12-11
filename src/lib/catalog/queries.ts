@@ -3,6 +3,9 @@ import { cache } from "react";
 import { prisma } from "@/lib/db/prisma";
 import { shouldWarnCounterfeit } from "@/lib/reviews/counterfeit";
 import type { SummaryPoint } from "@/lib/ai/summary";
+import { CONCERNS, matchesConcern, type Concern } from "./concerns";
+import { productTypePg } from "./product-type";
+import { searchProducts } from "@/lib/search/search";
 
 export const getProductBySlug = cache(async (slug: string) => {
   const product = await prisma.product.findUnique({
@@ -69,3 +72,17 @@ export type ProductPageData = NonNullable<Awaited<ReturnType<typeof getProductBy
 export const getBrandBySlug = cache(async (slug: string) => {
   return prisma.brand.findUnique({ where: { slug } });
 });
+
+/**
+ * Prodotti simili: stesso tipo (siero, crema…) e almeno uno degli stessi problemi della pelle.
+ * Prima i prodotti con voto e le schede complete (ordinamento "voto" della ricerca).
+ */
+export const getSimilarProducts = cache(
+  async (p: { id: string; nome: string; ingredienti: string | null; descrizione: string | null }) => {
+    const testo = [p.nome, p.ingredienti, p.descrizione].filter(Boolean).join(" ");
+    const problemi = (Object.keys(CONCERNS) as Concern[]).filter((c) => matchesConcern(c, testo));
+    const tipo = productTypePg(p.nome) ?? undefined;
+    if (!tipo && !problemi.length) return [];
+    return searchProducts({ tipo, problemi, escludiId: p.id, sort: "voto", limit: 6 });
+  },
+);
