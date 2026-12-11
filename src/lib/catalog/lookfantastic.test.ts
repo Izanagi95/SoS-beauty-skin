@@ -5,6 +5,7 @@ const item = (slug: string, titolo: string): LfItem => ({
   url: `https://www.lookfantastic.it/p/${slug}/1/`,
   titolo,
   prezzo: 10,
+  slug,
 });
 
 const items = [
@@ -19,7 +20,7 @@ describe("parseLfList", () => {
     const html = `<product-card-wrapper data-quicklook-url="/p/cosrx-x-100ml/123/"><a data-title="COSRX X &amp; Y 100 ml">
       <span>32,19 €</span><span>35,64 €</span></product-card-wrapper>`;
     expect(parseLfList(html)).toEqual([
-      { url: "https://www.lookfantastic.it/p/cosrx-x-100ml/123/", titolo: "COSRX X & Y 100 ml", prezzo: 32.19 },
+      { url: "https://www.lookfantastic.it/p/cosrx-x-100ml/123/", titolo: "COSRX X & Y 100 ml", prezzo: 32.19, slug: "cosrx-x-100ml" },
     ]);
   });
 });
