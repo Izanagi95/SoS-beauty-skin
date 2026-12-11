@@ -1,38 +1,45 @@
 /**
- * Link diretti e prezzi dai rivenditori europei di cosmetica coreana su Shopify (catalogo pubblico
- * /products.json, prezzi in euro). Salva un'offerta solo per i prodotti che il negozio vende davvero
- * ed è disponibile; toglie quelle dei prodotti che non ha più.
+ * Link al prodotto esatto nei rivenditori: per ogni nostra marca legge la sua pagina nel negozio
+ * e salva un'offerta solo per i prodotti che ci sono davvero; toglie quelle dei prodotti spariti.
  *
- *   npx tsx scripts/link-negozi.ts [--negozio skinorea] [--brand cosrx] [--dry]
+ *   npx tsx scripts/link-negozi.ts [--negozio cultbeauty] [--brand cosrx] [--dry]
+ *
+ * Tipi di negozio:
+ *  - thg: Lookfantastic, Cult Beauty — /c/brands/<marca>/?pageNumber=N, con prezzo
+ *  - shopify: negozi di cosmetica coreana — /collections/vendors?q=<marca>&page=N (pagina normale del
+ *    negozio; il prezzo non si abbina in modo sicuro, quindi il pulsante dice "Vedi prezzo")
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/db/prisma";
-import { compactName, matchProduct, type ShopItem } from "../src/lib/catalog/product-match";
-import { stripHtml } from "../src/lib/catalog/shopify";
+import { parseLfList } from "../src/lib/catalog/lookfantastic";
+import { matchProduct, type ShopItem } from "../src/lib/catalog/product-match";
+import { slugify } from "../src/lib/catalog/slug";
 
-/** Negozi con catalogo Shopify pubblico e prezzi in euro, che spediscono in Italia. */
-export const SHOPIFY_STORES = [
-  { id: "koreanskincare", nome: "Korean Skincare", dominio: "koreanskincare.it" },
-  { id: "skinorea", nome: "Skinorea", dominio: "skinorea.com" },
-  { id: "kbeautystore", nome: "K Beauty Store", dominio: "kbeautystore.com" },
-  { id: "kbeautyworld", nome: "K Beauty World", dominio: "kbeautyworld.com" },
-];
-
-interface ShopifyItem {
-  title: string;
-  handle: string;
-  vendor?: string;
-  product_type?: string;
-  variants?: { price?: string; available?: boolean }[];
+interface Negozio {
+  id: string;
+  nome: string;
+  tipo: "thg" | "shopify";
+  origin: string;
 }
+
+export const NEGOZI: Negozio[] = [
+  { id: "lookfantastic", nome: "Lookfantastic", tipo: "thg", origin: "https://www.lookfantastic.it" },
+  { id: "cultbeauty", nome: "Cult Beauty", tipo: "thg", origin: "https://www.cultbeauty.com" },
+  { id: "koreanskincare", nome: "Korean Skincare", tipo: "shopify", origin: "https://koreanskincare.it" },
+  { id: "skinorea", nome: "Skinorea", tipo: "shopify", origin: "https://skinorea.com" },
+  { id: "kbeautystore", nome: "K Beauty Store", tipo: "shopify", origin: "https://kbeautystore.com" },
+  { id: "kbeautyworld", nome: "K Beauty World", tipo: "shopify", origin: "https://kbeautyworld.com" },
+  { id: "miraiskin", nome: "Mirai Skin", tipo: "shopify", origin: "https://www.mirai-skin.com/it" },
+];
 
 const UA = "Mozilla/5.0 (compatible; SoSBeautySkin/0.1; link prodotti)";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function getJson(url: string): Promise<{ products?: ShopifyItem[] } | null> {
+/** Una pagina; con un 429 aspetta un'ora e riprova (fino a 6 volte). */
+async function get(url: string): Promise<string | null> {
   for (let attesa = 0; attesa < 6; attesa++) {
     const res = await fetch(url, {
-      headers: { "user-agent": UA, accept: "application/json" },
+      headers: { "user-agent": UA, accept: "text/html" },
       signal: AbortSignal.timeout(60_000),
     }).catch(() => null);
     if (res?.status === 429) {
@@ -40,48 +47,37 @@ async function getJson(url: string): Promise<{ products?: ShopifyItem[] } | null
       await sleep(60 * 60_000);
       continue;
     }
-    return res?.ok ? ((await res.json().catch(() => null)) as { products?: ShopifyItem[] } | null) : null;
+    return res?.ok ? res.text().catch(() => null) : null;
   }
   return null;
 }
 
-/** Tutto il catalogo disponibile del negozio, diviso per marca (vendor compattato). */
-async function catalog(dominio: string): Promise<Map<string, ShopItem[]>> {
-  const byVendor = new Map<string, ShopItem[]>();
-  const seen = new Set<string>();
-  for (let page = 1; page <= 60; page++) {
-    const data = await getJson(`https://${dominio}/products.json?limit=250&page=${page}`);
-    const fresh = (data?.products ?? []).filter((p) => p.handle && !seen.has(p.handle));
+/** Prodotti di una pagina "vendor" Shopify: link /products/<handle>, titolo dalle parole dell'handle. */
+export function parseShopifyVendorPage(html: string, origin: string): ShopItem[] {
+  const out = new Map<string, ShopItem>();
+  for (const m of html.matchAll(/href="[^"]*\/products\/([a-z0-9][a-z0-9-]*)/g)) {
+    const handle = m[1];
+    if (out.has(handle) || /gift-card|advent|calendar/.test(handle)) continue;
+    out.set(handle, { url: `${origin}/products/${handle}`, titolo: handle.replace(/-/g, " "), prezzo: null, slug: handle });
+  }
+  return [...out.values()];
+}
+
+async function brandItems(n: Negozio, brand: string): Promise<ShopItem[]> {
+  const all = new Map<string, ShopItem>();
+  for (let page = 1; page <= 15; page++) {
+    const url =
+      n.tipo === "thg"
+        ? `${n.origin}/c/brands/${slugify(brand)}/?pageNumber=${page}`
+        : `${n.origin}/collections/vendors?q=${encodeURIComponent(brand)}&page=${page}`;
+    const html = await get(url);
+    const items = !html ? [] : n.tipo === "thg" ? parseLfList(html, n.origin) : parseShopifyVendorPage(html, n.origin);
+    const fresh = items.filter((i) => !all.has(i.url));
+    for (const i of fresh) all.set(i.url, i);
+    await sleep(6000);
     if (!fresh.length) break;
-    for (const p of fresh) {
-      seen.add(p.handle);
-      const v = p.variants?.find((x) => x.available) ?? null;
-      if (!v || !p.vendor) continue; // esaurito: niente link
-      const prezzo = Number(v.price);
-      const key = compactName(p.vendor);
-      const list = byVendor.get(key) ?? [];
-      list.push({
-        url: `https://${dominio}/products/${p.handle}`,
-        titolo: stripHtml(p.title),
-        prezzo: prezzo > 0 ? prezzo : null,
-        slug: p.handle,
-      });
-      byVendor.set(key, list);
-    }
-    if (page % 5 === 0) console.log(`  ${dominio}: ${seen.size} prodotti letti`);
-    await sleep(15_000);
   }
-  return byVendor;
-}
-
-/** Le schede della nostra marca: vendor uguale, o uno contiene l'altro ("Dear Klairs" e "Klairs"). */
-function itemsOfBrand(byVendor: Map<string, ShopItem[]>, brand: string): ShopItem[] | null {
-  const b = compactName(brand);
-  if (b.length < 3) return null;
-  const exact = byVendor.get(b);
-  if (exact) return exact;
-  for (const [v, items] of byVendor) if (v.length >= 4 && b.length >= 4 && (v.includes(b) || b.includes(v))) return items;
-  return null;
+  return [...all.values()];
 }
 
 async function main() {
@@ -91,36 +87,35 @@ async function main() {
   const brands = await prisma.brand.findMany({
     where: { ...(arg("--brand") ? { slug: arg("--brand") } : {}), products: { some: { stato: "approvata" } } },
     select: { id: true, nome: true },
+    orderBy: { nome: "asc" },
   });
-  for (const store of SHOPIFY_STORES.filter((s) => !arg("--negozio") || s.id === arg("--negozio"))) {
-    const byVendor = await catalog(store.dominio);
-    console.log(`${store.nome}: ${[...byVendor.values()].flat().length} prodotti disponibili, ${byVendor.size} marche`);
-    if (!byVendor.size) continue; // catalogo non letto: non tocchiamo i link esistenti
+  for (const n of NEGOZI.filter((x) => !arg("--negozio") || x.id === arg("--negozio"))) {
     let totale = 0;
     for (const b of brands) {
-      const items = itemsOfBrand(byVendor, b.nome) ?? [];
+      const items = await brandItems(n, b.nome);
+      if (!items.length) continue; // marca non venduta (o pagina non letta): non tocchiamo i link
       const products = await prisma.product.findMany({
         where: { brandId: b.id, stato: "approvata" },
-        select: { id: true, nome: true, offers: { where: { negozio: store.nome }, select: { id: true } } },
+        select: { id: true, nome: true, offers: { where: { negozio: n.nome }, select: { id: true } } },
       });
       let trovati = 0;
       for (const p of products) {
-        const m = items.length ? matchProduct(b.nome, p.nome, items) : null;
+        const m = matchProduct(b.nome, p.nome, items, { brandInSlug: n.tipo === "thg" });
         if (m) trovati++;
         if (dry) {
-          if (m) console.log(`  ${b.nome} ${p.nome}  →  ${m.titolo} (${m.prezzo ?? "?"} €)`);
+          if (m) console.log(`  ${p.nome}  →  ${m.titolo} (${m.prezzo ?? "?"} €)`);
         } else if (m) {
           const data = { url: m.url, prezzo: m.prezzo, aggiornatoIl: new Date() };
           if (p.offers[0]) await prisma.offer.update({ where: { id: p.offers[0].id }, data });
-          else await prisma.offer.create({ data: { ...data, productId: p.id, negozio: store.nome } });
+          else await prisma.offer.create({ data: { ...data, productId: p.id, negozio: n.nome } });
         } else if (p.offers.length) {
-          await prisma.offer.deleteMany({ where: { productId: p.id, negozio: store.nome } });
+          await prisma.offer.deleteMany({ where: { productId: p.id, negozio: n.nome } });
         }
       }
-      if (trovati) console.log(`  ${b.nome}: ${trovati} su ${products.length}`);
+      console.log(`${n.nome} · ${b.nome}: ${items.length} nel negozio, ${trovati} abbinati su ${products.length}`);
       totale += trovati;
     }
-    console.log(`${store.nome}: ${totale} prodotti con link${dry ? " (prova, niente salvato)" : ""}`);
+    console.log(`=== ${n.nome}: ${totale} prodotti con link${dry ? " (prova, niente salvato)" : ""}`);
   }
 }
 
