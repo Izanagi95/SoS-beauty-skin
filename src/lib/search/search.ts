@@ -72,6 +72,8 @@ export async function searchProducts(p: SearchParams): Promise<SearchHit[]> {
       Prisma.sql`(p.search_text LIKE ${"%" + q + "%"} OR ${q} <% p.search_text)`,
     );
   }
+  // Schede vuote (né foto né ingredienti né descrizione): solo se cercate per nome, non nelle liste
+  if (!q) where.push(Prisma.sql`(p.immagine_url IS NOT NULL OR p.ingredienti IS NOT NULL OR p.descrizione IS NOT NULL)`);
   if (p.pelle) where.push(Prisma.sql`${p.pelle} = ANY(p.tags)`);
   if (p.senzaProfumo) where.push(Prisma.sql`p.senza_profumo = true`);
   if (p.maxPrezzo) where.push(Prisma.sql`o.prezzo_min <= ${p.maxPrezzo}`);

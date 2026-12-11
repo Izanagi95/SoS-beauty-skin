@@ -6,6 +6,7 @@
     "dev": "next dev",
     "link-negozi": "tsx scripts/link-negozi.ts",
     "traduci-descrizioni": "tsx scripts/traduci-descrizioni.ts",
+    "completa-schede": "tsx scripts/completa-schede.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
