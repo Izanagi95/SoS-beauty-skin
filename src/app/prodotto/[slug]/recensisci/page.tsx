@@ -56,6 +56,7 @@ export default async function WriteReviewPage(props: PageProps<"/prodotto/[slug]
                 pro: existing.pro ?? "",
                 contro: existing.contro ?? "",
                 mesiUtilizzo: existing.mesiUtilizzo ?? undefined,
+                ricomprerei: existing.ricomprerei,
                 hasReceipt: Boolean(existing.receipt),
               }
             : undefined

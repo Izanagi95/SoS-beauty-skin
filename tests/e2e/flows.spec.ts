@@ -486,6 +486,7 @@ test("recensione veloce: una stella nella scheda apre il modulo con il voto scel
   await login(page, `veloce-${Date.now()}@test.local`, productPath);
   await page.getByRole("link", { name: "Dai 4 stelle" }).click();
   await expect(page.getByRole("radio", { name: "4 stelle" })).toHaveAttribute("aria-checked", "true");
+  await page.getByText("Sì", { exact: true }).click();
   await page.getByRole("button", { name: "Invia recensione" }).click();
   await expect(page).toHaveURL(/\/profilo/);
 });

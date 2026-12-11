@@ -18,7 +18,7 @@ export const getProductBySlug = cache(async (slug: string) => {
   });
   if (!product || product.stato !== "approvata") return null;
 
-  const [reviews, stats] = await Promise.all([
+  const [reviews, stats, ricompra] = await Promise.all([
     prisma.review.findMany({
       where: { productId: product.id, stato: "approvata" },
       orderBy: [{ verificata: "desc" }, { creatoIl: "desc" }],
@@ -31,7 +31,14 @@ export const getProductBySlug = cache(async (slug: string) => {
       _avg: { voto: true },
       _count: { _all: true },
     }),
+    prisma.review.groupBy({
+      by: ["ricomprerei"],
+      where: { productId: product.id, stato: "approvata", ricomprerei: { not: null } },
+      _count: { _all: true },
+    }),
   ]);
+  const risposte = ricompra.reduce((s, g) => s + g._count._all, 0);
+  const si = ricompra.find((g) => g.ricomprerei)?._count._all ?? 0;
 
   const total = stats.reduce((s, g) => s + g._count._all, 0);
   const verified = stats.find((g) => g.verificata);
@@ -53,6 +60,8 @@ export const getProductBySlug = cache(async (slug: string) => {
       votoReale:
         verified && verified._count._all >= 3 ? verified._avg.voto : null,
       votoMedio: avgAll,
+      /** Percentuale che lo ricomprerebbe, se hanno risposto almeno in 3 */
+      ricompra: risposte >= 3 ? Math.round((si / risposte) * 100) : null,
     },
     summary: product.summary
       ? {

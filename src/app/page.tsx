@@ -15,10 +15,11 @@ const PROMISES: { icon: IconName; title: string; text: string }[] = [
 
 export default async function Home(props: PageProps<"/">) {
   const sp = await props.searchParams;
-  const [top, trending] = await Promise.all([
+  const [top, popolari] = await Promise.all([
     searchProducts({ sort: "voto", limit: 6 }),
-    searchProducts({ popolari: true, limit: 6 }),
+    searchProducts({ popolari: true, limit: 60 }),
   ]);
+  const trending = mixTrending(popolari, 6);
   const hasReviews = top.some((p) => p.nRecensioni > 0);
 
   return (
@@ -129,4 +130,21 @@ export default async function Home(props: PageProps<"/">) {
       )}
     </main>
   );
+}
+
+/** "Di tendenza" vario: al massimo un prodotto per marca, alternando i negozi di origine. */
+function mixTrending<T extends { brand: string | null; esterne: { negozio: string } | null }>(hits: T[], n: number): T[] {
+  const perNegozio = new Map<string, T[]>();
+  const marche = new Set<string>();
+  for (const h of hits) {
+    const marca = h.brand ?? "";
+    if (marche.has(marca)) continue;
+    marche.add(marca);
+    const k = h.esterne?.negozio ?? "";
+    perNegozio.set(k, [...(perNegozio.get(k) ?? []), h]);
+  }
+  const code = [...perNegozio.values()];
+  const out: T[] = [];
+  while (out.length < n && code.some((c) => c.length)) for (const c of code) if (c.length && out.length < n) out.push(c.shift()!);
+  return out;
 }

@@ -48,6 +48,8 @@ model Product {
   categoria        String?
   /// Descrizione del produttore (sito della marca o rivenditore), testo semplice
   descrizione      String?
+  /// Descrizione tradotta in italiano (scripts/traduci-descrizioni.ts); se c'è, si mostra questa
+  descrizioneIt    String?          @map("descrizione_it")
   ingredienti      String?
   immagineUrl      String?          @map("immagine_url")
   /// Foto del retro (ingredienti) per i prodotti aggiunti dagli utenti
@@ -135,6 +137,8 @@ model Review {
   pro          String?
   contro       String?
   mesiUtilizzo Int?             @map("mesi_utilizzo")
+  /// "Lo ricompreresti?" (null = non risposto)
+  ricomprerei  Boolean?
   verificata   Boolean          @default(false)
   stato        ModerationStatus @default(in_attesa)
   spamScore    Float            @default(0) @map("spam_score")

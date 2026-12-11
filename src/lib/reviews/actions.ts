@@ -28,6 +28,7 @@ const reviewSchema = z.object({
     (v) => (v === "" || v == null ? undefined : v),
     z.coerce.number().int().min(0).max(120).optional(),
   ),
+  ricomprerei: z.enum(["si", "no"]).optional(),
   pro: z.string().trim().max(300).optional(),
   contro: z.string().trim().max(300).optional(),
 });
@@ -86,6 +87,7 @@ export async function submitReview(_: ReviewFormState, form: FormData): Promise<
     pro: d.pro || null,
     contro: d.contro || null,
     mesiUtilizzo: d.mesiUtilizzo ?? null,
+    ricomprerei: d.ricomprerei ? d.ricomprerei === "si" : null,
     spamScore: spam.score,
     // Ogni modifica del testo torna in moderazione. L'acquisto già verificato resta verificato
     // (lo scontrino viene cancellato dopo la verifica); un nuovo scontrino va riverificato.

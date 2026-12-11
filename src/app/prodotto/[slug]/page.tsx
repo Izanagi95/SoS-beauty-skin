@@ -105,6 +105,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
   const { product, reviews, stats, summary, counterfeitWarning } = data;
   const nome = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
   const voto = stats.votoReale ?? stats.votoMedio;
+  const descrizione = product.descrizioneIt ?? product.descrizione;
   const spiegati = explainIngredients(product.ingredienti);
   const simili = await getSimilarProducts(product);
   const reviewHref = `/prodotto/${product.slug}/recensisci`;
@@ -199,6 +200,9 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                       `${stats.total} recensioni · ${stats.verified} verificate`
                     )}
                   </p>
+                  {stats.ricompra != null && (
+                    <p className="mt-1 text-sm font-medium">{stats.ricompra}% lo ricomprerebbe</p>
+                  )}
                 </div>
               </div>
             ) : (
@@ -363,6 +367,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
                         year: "numeric",
                       })}
                       {r.mesiUtilizzo != null && ` · usato per ${r.mesiUtilizzo} mesi`}
+                      {r.ricomprerei != null && (r.ricomprerei ? " · lo ricomprerebbe" : " · non lo ricomprerebbe")}
                     </p>
                   </div>
                   <Stars value={r.voto} size="text-sm" />
@@ -453,7 +458,7 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
         )}
       </section>
 
-      {product.descrizione && (
+      {descrizione && (
         <details className="card group mt-10 p-5" open>
           <summary className="flex cursor-pointer list-none items-center justify-between">
             <h2 className="text-2xl font-medium">Descrizione</h2>
@@ -463,9 +468,13 @@ export default async function ProductPage(props: PageProps<"/prodotto/[slug]">) 
             />
           </summary>
           {/* Testo del produttore o del negozio, spesso in inglese: lo diciamo */}
-          <p className="mt-1 text-xs text-muted">Dal produttore, come pubblicato sul sito di origine.</p>
+          <p className="mt-1 text-xs text-muted">
+            {product.descrizioneIt
+              ? "Dal produttore, tradotta automaticamente in italiano."
+              : "Dal produttore, come pubblicato sul sito di origine."}
+          </p>
           <div className="mt-3 space-y-1.5 text-sm leading-relaxed">
-            {product.descrizione.split("\n").map((line, i) =>
+            {descrizione.split("\n").map((line, i) =>
               /:$/.test(line) ? (
                 <p key={i} className="pt-2 font-medium">
                   {line.replace(/:$/, "")}

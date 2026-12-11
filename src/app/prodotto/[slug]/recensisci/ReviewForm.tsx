@@ -11,6 +11,7 @@ interface Initial {
   pro: string;
   contro: string;
   mesiUtilizzo?: number;
+  ricomprerei?: boolean | null;
   hasReceipt: boolean;
 }
 
@@ -160,6 +161,27 @@ export function ReviewForm({
             </span>
           </div>
           <FieldError msg={fe.voto} />
+        </fieldset>
+
+        <fieldset className="mt-5">
+          <legend className="label">Lo ricompreresti? (facoltativo)</legend>
+          <div className="mt-1 flex gap-2">
+            {[
+              ["si", "Sì", true],
+              ["no", "No", false],
+            ].map(([v, label, b]) => (
+              <label key={String(v)} className="cursor-pointer rounded-full border border-border px-5 py-2 text-sm font-medium has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white">
+                <input
+                  type="radio"
+                  name="ricomprerei"
+                  value={String(v)}
+                  defaultChecked={initial?.ricomprerei === b}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
         </fieldset>
       </Step>
 
