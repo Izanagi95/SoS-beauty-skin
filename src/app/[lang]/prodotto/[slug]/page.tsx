@@ -213,6 +213,47 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
             )}
           </div>
 
+          {/* Anteprima della descrizione: su mobile la sezione completa è molto in basso */}
+          {descrizione && (
+            <div className="mt-4 text-sm leading-relaxed">
+              <p className="line-clamp-3 text-muted">
+                {descrizione
+                  .split("\n")
+                  .filter((l) => l.trim() && !/:$/.test(l))
+                  .join(" ")}
+              </p>
+              <a
+                href="#descrizione"
+                className="mt-1 inline-block font-medium text-accent underline-offset-2 hover:underline"
+              >
+                {t("Leggi tutta la descrizione ↓", "Read the full description ↓")}
+              </a>
+            </div>
+          )}
+
+          {/* Salti rapidi alle sezioni */}
+          <nav
+            aria-label={t("Sezioni della pagina", "Page sections")}
+            className="mt-4 flex flex-wrap gap-1.5 text-xs"
+          >
+            {[
+              descrizione && ["#descrizione", t("Descrizione", "Description")],
+              product.ingredienti && ["#ingredienti", t("Ingredienti", "Ingredients")],
+              ["#recensioni", t("Recensioni", "Reviews")],
+              ["#negozi", t("Dove comprarlo", "Where to buy")],
+            ]
+              .filter((x): x is string[] => Array.isArray(x))
+              .map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  className="rounded-full border border-border px-2.5 py-1 hover:border-accent hover:text-accent"
+                >
+                  {label}
+                </a>
+              ))}
+          </nav>
+
           <div className="card mt-5 p-4">
             {voto != null ? (
               <div className="flex items-center gap-4">
@@ -532,7 +573,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       </section>
 
       {descrizione && (
-        <details className="card group mt-10 p-5" open>
+        <details id="descrizione" className="card group mt-10 scroll-mt-20 p-5" open>
           <summary className="flex cursor-pointer list-none items-center justify-between">
             <h2 className="text-2xl font-medium">{t("Descrizione", "Description")}</h2>
             <Icon
@@ -565,7 +606,7 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
       )}
 
       {product.ingredienti && (
-        <details className="card group mt-10 p-5">
+        <details id="ingredienti" className="card group mt-10 scroll-mt-20 p-5">
           <summary className="flex cursor-pointer list-none items-center justify-between">
             <h2 className="text-2xl font-medium">{t("Ingredienti", "Ingredients")}</h2>
             <Icon
