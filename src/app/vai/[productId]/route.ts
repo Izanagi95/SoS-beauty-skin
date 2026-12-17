@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { affiliateUrl, getStore, STORES, storeSearchUrl } from "@/lib/affiliate/stores";
+import { affiliateUrl, getStore, storeFor, storeSearchUrl } from "@/lib/affiliate/stores";
 import { prisma } from "@/lib/db/prisma";
 import { env } from "@/lib/env";
 import { clientIp, rateLimit } from "@/lib/security";
@@ -25,19 +25,19 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/vai/[productId]"
     const offer = await prisma.offer.findFirst({ where: { id: offerId, productId } }).catch(() => null);
     if (offer) {
       negozio = offer.negozio;
-      target = affiliateUrl(offer.url, getStore(offer.negozio.toLowerCase()), env.awinPublisherId);
+      target = affiliateUrl(offer.url, storeFor(offer.negozio) ?? storeFor(offer.url), env);
     }
   } else if (req.nextUrl.searchParams.get("fonte") && product.fonteUrl?.startsWith("https://")) {
     // Pagina esatta del prodotto sul sito da cui è importato (letta dal DB, non dalla richiesta)
     const host = new URL(product.fonteUrl).hostname.replace(/^www\./, "");
     negozio = host;
-    target = affiliateUrl(product.fonteUrl, STORES.find((s) => s.searchUrl.includes(host)), env.awinPublisherId);
+    target = affiliateUrl(product.fonteUrl, storeFor(product.fonteUrl), env);
   } else if (storeId) {
     const store = getStore(storeId);
     if (store) {
       negozio = store.id;
       const query = [product.brand?.nome, product.nome].filter(Boolean).join(" ");
-      target = affiliateUrl(storeSearchUrl(store, query), store, env.awinPublisherId);
+      target = affiliateUrl(storeSearchUrl(store, query), store, env);
     }
   }
 

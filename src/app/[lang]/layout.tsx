@@ -73,6 +73,9 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
             )}{" "}
             <a className="underline" href={p("/come-funziona")}>
               {t("Come verifichiamo le recensioni", "How we verify reviews")}
+            </a> ·{" "}
+            <a className="underline" href={p("/privacy")}>
+              {t("Privacy e cookie", "Privacy and cookies")}
             </a>
           </p>
         </SiteFooter>

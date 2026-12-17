@@ -13,6 +13,13 @@ export const env = {
   /** Registrazioni via email aperte. Tenerlo spento finché non c'è un SMTP vero. */
   emailSignup: process.env.ALLOW_EMAIL_SIGNUP === "1",
   awinPublisherId: process.env.AWIN_PUBLISHER_ID ?? "",
+  /** Chiave API Awin per scaricare i cataloghi prodotti (scripts/import-feed-awin.ts) */
+  awinFeedKey: process.env.AWIN_FEED_KEY ?? "",
+  /** Publisher ID (PID) di CJ Affiliate, per i link di Notino */
+  cjPublisherId: process.env.CJ_PUBLISHER_ID ?? "",
+  /** Titolare e contatto mostrati nella pagina privacy */
+  legalName: process.env.LEGAL_NAME ?? "",
+  contactEmail: process.env.CONTACT_EMAIL ?? "",
   isProduction: process.env.NODE_ENV === "production",
 };
 

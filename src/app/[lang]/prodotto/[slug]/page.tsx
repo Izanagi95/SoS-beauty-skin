@@ -570,6 +570,14 @@ export default async function ProductPage(props: PageProps<"/[lang]/prodotto/[sl
             ))}
           </ul>
         )}
+        {(product.offers.length > 0 || sourceLink) && (
+          <p className="mt-3 text-xs text-muted">
+            {t(
+              "Alcuni link sono di affiliazione: se acquisti potremmo ricevere una piccola commissione, senza costi per te. Non influisce sui voti.",
+              "Some links are affiliate links: if you buy we may earn a small commission at no cost to you. It never affects ratings.",
+            )}
+          </p>
+        )}
       </section>
 
       {descrizione && (

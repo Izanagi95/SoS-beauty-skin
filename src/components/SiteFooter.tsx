@@ -2,19 +2,18 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { useI18n } from "@/lib/i18n/client";
 
 /** Pagine in cui su mobile si vedono le note a piè di pagina; nelle altre (app) bastano su desktop. */
-const MOBILE_FOOTER = ["/", "/come-funziona"];
+const MOBILE_FOOTER = ["/", "/come-funziona", "/privacy"];
 
 /**
  * Su mobile le schermate tipo app (scanner, ricerca, accesso, profilo) non mostrano il footer:
  * altrimenti anche le pagine corte scorrerebbero. Resta uno spazio per la barra di navigazione in basso.
  */
 export function SiteFooter({ children }: { children: ReactNode }) {
-  const path = usePathname();
-  const { p } = useI18n();
-  const mobile = MOBILE_FOOTER.some((m) => p(m) === path);
+  // Il percorso può arrivare con o senza prefisso di lingua (/it è riscritto dal proxy): lo togliamo
+  const path = usePathname().replace(/^\/(it|en)(?=\/|$)/, "") || "/";
+  const mobile = MOBILE_FOOTER.includes(path);
   return (
     <>
       <footer

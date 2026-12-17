@@ -23,6 +23,7 @@
     "import:siti-brand": "tsx --tsconfig tsconfig.json scripts/import-siti-brand.ts",
     "impronte-foto": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/impronte-foto.ts",
     "import:obf": "tsx --tsconfig tsconfig.json scripts/import-obf.ts",
+    "import:awin": "tsx --tsconfig tsconfig.json scripts/import-feed-awin.ts",
     "seed:demo": "tsx --tsconfig tsconfig.json scripts/seed-demo.ts",
     "summaries": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/summaries.ts",
     "cleanup:receipts": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/cleanup-receipts.ts",

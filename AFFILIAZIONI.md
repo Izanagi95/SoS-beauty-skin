@@ -48,16 +48,28 @@ Commissioni ricercate a dicembre 2026, in parte da siti di terzi: verificarle ne
 
 Per i guadagni regolari sentire un commercialista (P.IVA / ritenute).
 
-## Cosa serve allo sviluppo
+## Cosa è già pronto nel sito
 
-Quando un negozio approva:
-- **Publisher ID** (in alto nella dashboard Awin);
-- **chiave dei feed prodotti** (Toolbox → Create-a-Feed).
+- **Link di affiliazione automatici**: ogni clic su "Vedi prodotto" / prezzo passa da `/vai/...`, che avvolge il link nel deep link Awin o CJ del negozio appena le chiavi sono nel `.env`. Negozi e ID in `src/lib/affiliate/stores.ts`.
+- **Import cataloghi Awin**: `npm run import:awin` (prima con `-- --dry`). Abbina per EAN o marca + nome identici, salva link e prezzi, completa descrizioni e foto mancanti. Non crea prodotti nuovi.
+- **Pagina Privacy e cookie** (`/privacy`, link nel footer) e **avviso affiliazione** nel footer, in "Come funziona" e sotto i pulsanti dei negozi.
 
-Vanno nel `.env` (mai su GitHub). Con questi:
-- import dei cataloghi (descrizioni, ingredienti, foto, prezzi) per completare le schede;
-- pulsanti "Compra" trasformati in link di affiliazione;
-- prezzi aggiornati in automatico.
+## Checklist per il lancio
+
+Da fare tu:
+1. Comprare il dominio e mandarmelo: lo collego al sito e aggiorno `NEXT_PUBLIC_SITE_URL`.
+2. Decidere come incassare (privato con prestazione occasionale o P.IVA): sentire il commercialista.
+3. Scrivere 20–30 recensioni vere sui prodotti più noti.
+4. Nel `.env` di produzione: `LEGAL_NAME` (titolare: nome e cognome o ragione sociale) e `CONTACT_EMAIL` (email per la privacy). Senza, la pagina privacy mostra "[da completare]".
+5. Rileggere la pagina `/privacy` (meglio se la vede un professionista).
+6. Iscriversi ad Awin (vedi sopra), poi chiedere l'adesione ai singoli negozi.
+7. Iscriversi a CJ Affiliate e chiedere l'adesione a Notino.
+
+Quando arrivano le approvazioni, mandarmi (o mettere nel `.env`, mai su GitHub):
+- **Awin**: Publisher ID → `AWIN_PUBLISHER_ID`; chiave API dei feed (Toolbox → Create-a-Feed) → `AWIN_FEED_KEY`; ID dei feed dei negozi approvati → `AWIN_FEED_IDS`; merchant ID di ogni negozio approvato (da scrivere in `stores.ts`).
+- **CJ**: Publisher ID (PID) → `CJ_PUBLISHER_ID`; ID del link creato per Notino (da scrivere in `stores.ts`).
+
+Poi io: confermo gli ID dei negozi (YesStyle 25699 e Lookfantastic 9496 sono da verificare nella piattaforma), aggiungo i negozi nuovi alla whitelist, lancio l'import dei cataloghi, traduco le descrizioni nuove e controllo che i clic arrivino nella dashboard Awin.
 
 ## Fonti
 
