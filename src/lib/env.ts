@@ -17,6 +17,9 @@ export const env = {
   awinFeedKey: process.env.AWIN_FEED_KEY ?? "",
   /** Publisher ID (PID) di CJ Affiliate, per i link di Notino */
   cjPublisherId: process.env.CJ_PUBLISHER_ID ?? "",
+  /** Skimlinks / Sovrn Commerce: link di affiliazione per i negozi senza accordo diretto */
+  skimlinksId: process.env.SKIMLINKS_ID ?? "",
+  sovrnKey: process.env.SOVRN_KEY ?? "",
   /** Titolare e contatto mostrati nella pagina privacy */
   legalName: process.env.LEGAL_NAME ?? "",
   contactEmail: process.env.CONTACT_EMAIL ?? "",

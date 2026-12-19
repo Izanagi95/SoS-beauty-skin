@@ -3,6 +3,7 @@
  * Un link diventa di affiliazione se il negozio ha un ID della rete E la chiave della rete è nel .env:
  * - Awin: awinMerchantId + AWIN_PUBLISHER_ID
  * - CJ:   cjAdvertiserLinkId + CJ_PUBLISHER_ID
+ * - altrimenti, per i negozi della whitelist: Skimlinks (SKIMLINKS_ID) o Sovrn Commerce (SOVRN_KEY)
  * Gli ID dei negozi si leggono nella piattaforma dopo l'approvazione (vedi AFFILIAZIONI.md):
  * quelli "da confermare" vanno verificati lì prima del lancio.
  */
@@ -64,6 +65,9 @@ export function storeSearchUrl(store: Store, query: string): string {
 export interface AffiliateKeys {
   awinPublisherId: string;
   cjPublisherId: string;
+  /** Rete "tutto incluso" per i negozi senza accordo diretto: Skimlinks (ID publisher) o Sovrn Commerce (API key) */
+  skimlinksId?: string;
+  sovrnKey?: string;
 }
 
 /** Avvolge un URL nel deep link della rete del negozio, se configurato; altrimenti lo lascia com'è. */
@@ -74,6 +78,13 @@ export function affiliateUrl(url: string, store: Store | undefined, keys: Affili
   }
   if (store?.cjAdvertiserLinkId && keys.cjPublisherId) {
     return `https://www.anrdoezrs.net/click-${keys.cjPublisherId}-${store.cjAdvertiserLinkId}?${new URLSearchParams({ url })}`;
+  }
+  // Nessun accordo diretto: la rete "tutto incluso" (se configurata) pensa a riconoscere il negozio
+  if (store && keys.skimlinksId) {
+    return `https://go.skimresources.com/?${new URLSearchParams({ id: keys.skimlinksId, xs: "1", url })}`;
+  }
+  if (store && keys.sovrnKey) {
+    return `https://redirect.viglink.com/?${new URLSearchParams({ key: keys.sovrnKey, u: url })}`;
   }
   return url;
 }
